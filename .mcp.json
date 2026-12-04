@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "godot-docs": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "@nuskey8/godot-docs-mcp@latest"]
+    },
+    "godot": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "@coding-solo/godot-mcp"],
+      "env": {
+        "GODOT_PATH": "G:\\Godot\\Godot_v4.7.2-stable_win64_console.exe"
+      }
+    },
+    "comfy": {
+      "command": "G:\\Godot\\Game\\.venv-tools\\Scripts\\comfy-mcp.exe",
+      "args": [],
+      "env": {
+        "COMFYUI_URL": "http://127.0.0.1:8188",
+        "COMFY_BIN": "G:\\Godot\\Game\\.venv-tools\\Scripts\\comfy.exe"
+      }
+    }
+  }
+}

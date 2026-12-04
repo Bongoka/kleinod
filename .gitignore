@@ -7,3 +7,6 @@
 
 # Godot-3-Rest
 .import/
+
+# Lokale Werkzeug-Umgebung (comfy-mcp, comfy-cli)
+.venv-tools/
