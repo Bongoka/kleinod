@@ -4,6 +4,7 @@ extends Control
 
 var stone: Dictionary
 var spin := false
+var glow := false            ## goldener Schein hinter Meisterstücken
 var _gem: GemRenderer
 var _t := 0.0
 
@@ -38,7 +39,7 @@ func _process(dt: float) -> void:
 	_gem.refresh()
 
 func _draw() -> void:
-	if stone.get("name", "") != "":
+	if glow or stone.get("name", "") != "":
 		var c := size / 2.0
 		for k in 4:
 			draw_circle(c, minf(size.x, size.y) * (0.5 - k * 0.06), Color(1, 0.85, 0.45, 0.07))

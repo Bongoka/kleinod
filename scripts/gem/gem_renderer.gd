@@ -63,6 +63,7 @@ func _draw() -> void:
 		return
 	_mat.set_shader_parameter("px_scale", unit_scale)
 	_mat.set_shader_parameter("polish_all", polish_all)
+	_mat.set_shader_parameter("rot", deg_to_rad(rot_deg))
 	var outer := _outer()
 	var n := outer.size()
 	var dark := color.darkened(0.6)

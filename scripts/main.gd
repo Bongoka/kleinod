@@ -182,9 +182,12 @@ func _gem_row(g: Dictionary, on_click: Callable, extra: String = "") -> Control:
 func _open_grind(st: Dictionary) -> void:
 	var bench := GrindBench.new()
 	bench.setup(st)
-	bench.finished.connect(_grind_result)
+	bench.finished.connect(_grind_back)
 	bench.cancelled.connect(_panel_grind)
 	_show(bench)
+
+func _grind_back(_gem: Dictionary) -> void:
+	_panel_grind()
 
 func _grind_result(gem: Dictionary) -> void:
 	var sh := UI.sheet(Data.rank_name(gem.q), Callable())
