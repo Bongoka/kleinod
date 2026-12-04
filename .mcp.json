@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "godot-docs": {
-      "command": "cmd",
-      "args": ["/c", "npx", "-y", "@nuskey8/godot-docs-mcp@latest"]
+      "command": "node",
+      "args": ["G:\\Godot\\Game\\.mcp-tools\\node_modules\\@nuskey8\\godot-docs-mcp\\esm\\index.js"]
     },
     "godot": {
       "command": "cmd",

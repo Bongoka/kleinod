@@ -30,6 +30,8 @@
 
 ## MCP-Server (.mcp.json)
 - `godot-docs`: Godot-Doku durchsuchen. **Bei API-Fragen nachschlagen statt raten.**
+  Lokal installiert in `.mcp-tools/` (npx-Start scheitert, weil das Paket auf eine .ts-Datei zeigt).
+  Neu installieren: `npm install --prefix .mcp-tools @nuskey8/godot-docs-mcp@1.0.2`
 - `godot`: Godot starten, Projekt ausführen, Debug-Ausgabe lesen, Projektinfo.
 - `comfy`: lokales ComfyUI steuern (offizieller comfy-mcp aus `.venv-tools`, nur lokal).
 
