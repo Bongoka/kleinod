@@ -1,0 +1,255 @@
+extends Node
+## Autoload "Data": Spieldaten und reine Rechenfunktionen (Port von engine.js).
+## Hier gibt es keine Grafik und keinen Spielstand, nur Zahlen und Formeln.
+
+# ---------------------------------------------------------------- Edelsteine
+const GEM_TYPES := {
+	"rubin":   {"name": "Rubin",   "color": Color("#d9455f"), "stat": "dmg",   "label": "Schaden",   "k": 35.0},
+	"smaragd": {"name": "Smaragd", "color": Color("#3fae72"), "stat": "hp",    "label": "Leben",     "k": 35.0},
+	"saphir":  {"name": "Saphir",  "color": Color("#4a86d8"), "stat": "heal",  "label": "Heilkraft", "k": 35.0},
+	"topas":   {"name": "Topas",   "color": Color("#e3a53a"), "stat": "armor", "label": "Panzerung (gegen Wuchtschläge)", "k": 25.0},
+	"opal":    {"name": "Opal",    "color": Color("#7fcfc4"), "stat": "ward",  "label": "Reinheit (gegen Gift)", "k": 25.0},
+}
+
+## Ziel-Halbhöhe des fertigen Steins (Abstand Mitte -> Facette) in Schleif-Einheiten.
+const HT := 78.0
+
+# ---------------------------------------------------------------- Metalle / Ausrüstung
+const METALS := {
+	"eisen":  {"name": "Eisen",       "pot": 0.8, "color": Color("#8f9aa6")},
+	"silber": {"name": "Silberstahl", "pot": 1.1, "color": Color("#c4d3e2")},
+	"mond":   {"name": "Mondmetall",  "pot": 1.4, "color": Color("#e8d79a")},
+}
+
+const WEAPONS := {
+	"schwert": {"name": "Schwert",      "hero": "otter",  "stat": "dmg"},
+	"hammer":  {"name": "Streitkolben", "hero": "baer",   "stat": "dmg"},
+	"sichel":  {"name": "Sichel",       "hero": "fleder", "stat": "dmg"},
+	"stab":    {"name": "Stab",         "hero": "eule",   "stat": "heal"},
+}
+
+# ---------------------------------------------------------------- Helden
+const HERO_DEFS := [
+	{"id": "baer", "name": "Bero", "role": "Tank", "hp": 700.0, "atk": 14.0, "spd": 1.3, "range": 10.0, "r": 15.0, "speed": 70.0,
+	 "tex": "hero_bero", "weapon": "hammer",
+	 "ab": [{"id": "spott", "name": "Spott", "cd": 14.0, "tip": "Zieht alle Gegner in der Nähe auf Bero"},
+			{"id": "erdstoss", "name": "Erdstoß", "cd": 10.0, "tip": "Flächenschaden um Bero"}]},
+	{"id": "otter", "name": "Finn", "role": "Nahkämpfer", "hp": 420.0, "atk": 24.0, "spd": 1.0, "range": 10.0, "r": 12.0, "speed": 88.0,
+	 "tex": "hero_finn", "weapon": "schwert",
+	 "ab": [{"id": "wucht", "name": "Wucht", "cd": 8.0, "tip": "Starker Schlag aufs Ziel"},
+			{"id": "wirbel", "name": "Wirbel", "cd": 12.0, "tip": "Flächenschaden um Finn"}]},
+	{"id": "fleder", "name": "Grimm", "role": "Fernkämpfer", "hp": 300.0, "atk": 18.0, "spd": 1.1, "range": 140.0, "r": 11.0, "speed": 80.0,
+	 "tex": "hero_grimm", "weapon": "sichel",
+	 "ab": [{"id": "sturm", "name": "Flügelsturm", "cd": 10.0, "tip": "Flächenschaden um das Ziel"}]},
+	{"id": "eule", "name": "Oma Uhu", "role": "Heilerin", "hp": 340.0, "atk": 0.0, "heal": 24.0, "spd": 1.5, "range": 130.0, "r": 12.0, "speed": 70.0,
+	 "tex": "hero_uhu", "weapon": "stab",
+	 "ab": [{"id": "heil", "name": "Heilung", "cd": 5.0, "tip": "Starke Einzelheilung"},
+			{"id": "brise", "name": "Brise", "cd": 16.0, "tip": "Heilt alle Helden in der Nähe"}]},
+]
+
+func hero_def(id: String) -> Dictionary:
+	for h in HERO_DEFS:
+		if h.id == id:
+			return h
+	return {}
+
+# ---------------------------------------------------------------- Begegnungen
+const ENEMY_TEX := {
+	"wasp": "enemy_wasp", "spitter": "enemy_spitter", "beetle": "enemy_beetle",
+	"moth": "enemy_moth_queen", "mothling": "enemy_moth",
+}
+
+func encounter(id: String) -> Dictionary:
+	match id:
+		"kaefer":
+			return {"id": "kaefer", "name": "Panzerkäfer", "kind": "beetle",
+				"desc": "Ein Koloss. Er markiert einen Kreis auf dem Boden und zermalmt alles darin.",
+				"hint": "Zieh Helden aus dem lila Kreis, bevor er zuschlägt. Panzerung und Leben fangen Treffer ab, Spott hält ihn auf Bero.",
+				"waves": [[{"name": "Panzerkäfer", "kind": "beetle", "hp": 5200.0, "atk": 24.0, "spd": 2.0, "r": 34.0, "speed": 34.0, "boss": true}]],
+				"abilities": [{"type": "crush", "dmg": 450.0, "every": 8.0, "first": 6.0, "warn": 2.2}],
+				"loot": {"types": ["smaragd", "topas", "rubin"], "grades": [2, 3], "n": 2, "chance": 1.0, "metal": ["silber", 2]}}
+		"koenigin":
+			return {"id": "koenigin", "name": "Mottenkönigin", "kind": "moth",
+				"desc": "Gift, Schrei und Kokons.",
+				"hint": "Der Schrei trifft alle in der Nähe der Königin – weg vom Kreis. Gift tickt lange: Reinheit und Heilung zählen. Räume die Motten auf.",
+				"waves": [[{"name": "Mottenkönigin", "kind": "moth", "hp": 10500.0, "atk": 26.0, "spd": 2.0, "r": 36.0, "speed": 30.0, "boss": true}]],
+				"abilities": [{"type": "rot", "dps": 30.0, "dur": 12.0, "every": 8.0, "first": 4.0, "count": 2},
+							  {"type": "scream", "dmg": 160.0, "every": 15.0, "first": 9.0, "warn": 2.2},
+							  {"type": "moths", "every": 20.0, "first": 12.0, "count": 2}],
+				"loot": {"types": ["saphir", "opal", "smaragd"], "grades": [3, 3], "n": 2, "chance": 1.0, "metal": ["mond", 4]}}
+	return {}
+
+## Wespenschwarm aus der Welt. zone "A" = Wald, "B" = Höhle.
+func roam_encounter(zone: String, n: int) -> Dictionary:
+	var a_zone := zone == "A"
+	var wasp := {"name": "Wespe" if a_zone else "Dunkelwespe", "kind": "wasp",
+		"hp": 260.0 if a_zone else 760.0, "atk": 13.0 if a_zone else 26.0, "spd": 1.5 if a_zone else 1.35,
+		"r": 11.0, "speed": 80.0 if a_zone else 90.0}
+	var first_n := int(ceil(n * 0.6))
+	var first := []
+	var second := []
+	for i in first_n:
+		first.append(wasp.duplicate())
+	for i in n - first_n:
+		second.append(wasp.duplicate())
+	if not a_zone:
+		second.append({"name": "Schleimspucker", "kind": "spitter", "hp": 420.0, "atk": 20.0, "spd": 2.2, "r": 13.0,
+			"speed": 50.0, "range": 150.0, "mode": "weakest"})
+	return {"id": "roam" + zone, "name": "Wespenschwarm" if a_zone else "Dunkelwespen", "kind": "wasp",
+		"desc": "", "hint": "", "waves": [first, second], "abilities": [],
+		"loot": {"types": ["rubin", "topas", "smaragd"] if a_zone else ["saphir", "opal", "smaragd"],
+			"grades": [1, 2] if a_zone else [2, 3], "n": 1, "chance": 0.6,
+			"metal": ["eisen" if a_zone else "silber", 1 + randi() % 2]}}
+
+# ---------------------------------------------------------------- Schleifen: Geometrie
+## Ein Stein ist eine Liste von 360 Radien (einer pro Grad).
+
+## Erzeugt einen Rohstein. grade 1..3 (Sterne): mehr Sterne = mehr Facetten, unregelmäßiger.
+func gen_rough(grade: int, seed_value: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var amp := 0.8 + 0.2 * grade
+	var base := 108.0 + rng.randf() * 12.0
+	var harmonics := []
+	for p in [[2, 8.0], [3, 7.0], [5, 5.0], [7, 3.0]]:
+		harmonics.append([p[0], p[1] * amp * (0.4 + rng.randf() * 0.6), rng.randf() * TAU])
+	var r := []
+	r.resize(360)
+	for i in 360:
+		var a := deg_to_rad(i)
+		var v := base
+		for h in harmonics:
+			v += h[1] * sin(h[0] * a + h[2])
+		r[i] = maxf(v, 92.0)
+	var n := 4 + 2 * grade
+	var off := int(rng.randf() * (360.0 / n))
+	return {"R": r, "N": n, "off": off}
+
+## Zielform: regelmäßiges N-Eck mit Halbhöhe HT, um off Grad gedreht.
+func target_r(n: int, off: int) -> Array:
+	var t := []
+	t.resize(360)
+	var step := 360.0 / n
+	for i in 360:
+		var d := fposmod(i - off, step)
+		if d > step / 2.0:
+			d -= step
+		t[i] = HT / cos(deg_to_rad(d))
+	return t
+
+func ang_diff(a: float, b: float) -> float:
+	return fposmod(a - b + 180.0, 360.0) - 180.0
+
+## Wie weit ragt der Stein in Richtung phi (Grad) heraus?
+func max_proj(r: Array, phi: float) -> float:
+	var m := 0.0
+	for i in 360:
+		var d := ang_diff(i, phi)
+		if absf(d) < 90.0:
+			var p: float = r[i] * cos(deg_to_rad(d))
+			if p > m:
+				m = p
+	return m
+
+## Schneidet eine gerade Facette in Richtung phi auf Höhe h. Ändert r und mask direkt.
+func apply_cut(r: Array, mask: Array, phi: float, h: float) -> void:
+	for i in 360:
+		var d := ang_diff(i, phi)
+		if absf(d) < 89.0:
+			var lim := h / cos(deg_to_rad(d))
+			if lim < r[i]:
+				r[i] = lim
+				mask[i] = 1
+
+## Qualität 0..1: Überstand kostet etwas, zu tief geschliffen kostet viel mehr.
+func score_gem(r: Array, t: Array) -> float:
+	var ex := 0.0
+	var mi := 0.0
+	var tot := 0.0
+	for i in 360:
+		var f: float = r[i] * r[i]
+		var tt: float = t[i] * t[i]
+		tot += tt
+		if f > tt:
+			ex += f - tt
+		else:
+			mi += tt - f
+	return clampf(1.0 - (ex * 1.1 + mi * 3.5) / tot, 0.0, 1.0)
+
+func gem_bonus(g: Dictionary) -> float:
+	if g.is_empty():
+		return 0.0
+	var pot: float = 0.5 + 0.25 * g.grade
+	return GEM_TYPES[g.type].k * pot * pow(g.q, 1.3)
+
+func gem_desc(g: Dictionary) -> String:
+	return "+%d%% %s" % [roundi(gem_bonus(g)), GEM_TYPES[g.type].label]
+
+func rank_name(q: float) -> String:
+	if q >= 0.95: return "Meisterstück"
+	if q >= 0.85: return "Exzellent"
+	if q >= 0.7: return "Fein"
+	if q >= 0.45: return "Brauchbar"
+	return "Grob"
+
+func stars(n: int) -> String:
+	return "★".repeat(n) + "☆".repeat(3 - n)
+
+# ---------------------------------------------------------------- Werte der Helden
+func item_bonus(it: Dictionary) -> Dictionary:
+	var b := {"dmg": 0.0, "heal": 0.0, "hp": 0.0, "armor": 0.0}
+	if it.is_empty():
+		return b
+	var p: float = METALS[it.metal].pot
+	var q := pow(it.q, 1.3)
+	if it.kind == "weapon":
+		if WEAPONS[it.type].stat == "heal":
+			b.heal = 40.0 * p * q
+		else:
+			b.dmg = 40.0 * p * q
+	else:
+		b.hp = 35.0 * p * q
+		b.armor = 12.0 * p * it.q
+	return b
+
+func item_desc(it: Dictionary) -> String:
+	var b := item_bonus(it)
+	if it.kind == "weapon":
+		return "+%d%% %s" % [roundi(b.dmg + b.heal), "Heilkraft" if b.heal > 0 else "Schaden"]
+	return "+%d%% Leben, %d%% Wuchtschutz" % [roundi(b.hp), roundi(b.armor)]
+
+func item_label(it: Dictionary) -> String:
+	if it.get("name", "") != "":
+		return "✦ " + it.name
+	var base: String = WEAPONS[it.type].name if it.kind == "weapon" else "Rüstung"
+	return base + " aus " + METALS[it.metal].name
+
+func gem_label(g: Dictionary) -> String:
+	if g.get("name", "") != "":
+		return "✦ " + g.name
+	return GEM_TYPES[g.type].name
+
+## Endwerte eines Helden aus Waffe, Rüstung und den beiden eingesetzten Steinen.
+func hero_stats(def: Dictionary, weapon: Dictionary, armor: Dictionary, gem_w: Dictionary, gem_a: Dictionary) -> Dictionary:
+	var s := {"dmg": 0.0, "hp": 0.0, "heal": 0.0, "armor": 0.0, "ward": 0.0}
+	for it in [weapon, armor]:
+		var b := item_bonus(it)
+		for k in b:
+			s[k] += b[k]
+	for g in [gem_w, gem_a]:
+		if not g.is_empty():
+			s[GEM_TYPES[g.type].stat] += gem_bonus(g)
+	return {"maxhp": roundf(def.hp * (1.0 + s.hp / 100.0)), "dmg": 1.0 + s.dmg / 100.0, "heal": 1.0 + s.heal / 100.0,
+		"armor": minf(0.7, s.armor / 100.0), "ward": minf(0.7, s.ward / 100.0), "raw": s}
+
+# ---------------------------------------------------------------- Texturen
+var _tex_cache := {}
+
+## Lädt ein Sprite aus res://assets/sprites/. Gibt null zurück, wenn es fehlt.
+func tex(name: String) -> Texture2D:
+	if _tex_cache.has(name):
+		return _tex_cache[name]
+	var path := "res://assets/sprites/%s.png" % name
+	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_tex_cache[name] = t
+	return t

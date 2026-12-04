@@ -1,0 +1,105 @@
+"""Generiert die Sprite-Rohbilder lokal ueber ComfyUI (FLUX 3 Image Klein).
+
+Aufruf:  python tools/comfy/gen_assets.py [name ...]
+Ohne Namen werden alle Assets erzeugt. Ergebnis landet im ComfyUI-Output
+(Prefix "kleinod_<name>"). Freistellen/Kopieren ins Projekt: key_assets.py.
+
+Feste Seeds stehen unten in ASSETS (reproduzierbar). Kein Prompt-Upsampler,
+damit der Stil ueber alle Assets gleich bleibt.
+"""
+import json
+import sys
+import time
+import urllib.request
+
+URL = "http://127.0.0.1:8188"
+
+STYLE_HERO = (
+    "Soft children's book watercolor illustration, pale pastel colors, round soft shapes, "
+    "gentle paper texture, delicate thin ink outline. A single cute character, full body, "
+    "three-quarter view facing right, standing, centered, small in frame with generous empty margin. "
+    "Isolated on a perfectly plain flat pure white background, no shadow, no ground, no scenery, no text."
+)
+STYLE_ENEMY = (
+    "Dark storybook illustration, the creature is drawn in deep ink-black with glowing neon purple (#b026ff) "
+    "eyes and accents, slightly menacing but readable, soft watercolor edges. A single creature, full body, "
+    "side view facing right, centered, small in frame with generous empty margin. "
+    "Isolated on a perfectly plain flat pure white background, no shadow, no ground, no scenery, no text."
+)
+STYLE_PROP = (
+    "Soft children's book watercolor illustration, pale pastel colors, gentle paper texture, delicate thin ink outline, "
+    "game sprite seen from a slightly elevated front view. A single object, centered, small in frame with generous empty margin. "
+    "Isolated on a perfectly plain flat pure white background, no shadow, no ground, no scenery, no text."
+)
+
+ASSETS = {
+    # Helden
+    "hero_bero": (STYLE_HERO, "A chubby friendly brown bear warrior, the tank of the group, wearing a simple dented iron chest plate, holding a round wooden shield, calm smile.", 1101),
+    "hero_finn": (STYLE_HERO, "A cheerful slim river otter adventurer wearing a floppy green fishing hat with a little fishing lure on it, holding a short sword, quiet hard-working look.", 1102),
+    "hero_grimm": (STYLE_HERO, "A small grumpy grey-violet bat with big ears and folded leathery wings, standing upright, holding a small curved sickle, gloomy pessimistic expression, young.", 1103),
+    "hero_uhu": (STYLE_HERO, "A kind old grandmother owl healer with round spectacles and a knitted shawl, holding a gnarled wooden staff topped with a leaf, warm wise smile.", 1104),
+    # Gegner
+    "enemy_wasp": (STYLE_ENEMY, "A wasp insect with striped ink-black body, translucent dark wings, sharp stinger, glowing purple eyes.", 2101),
+    "enemy_spitter": (STYLE_ENEMY, "A fat grub-like slime-spitting beetle larva with a wide dripping mouth, glowing purple slime drops, glowing purple eyes.", 2102),
+    "enemy_beetle": (STYLE_ENEMY, "A huge heavy armored rhinoceros beetle boss with a thick shiny black carapace, massive horn, glowing purple cracks in the armor and glowing purple eyes.", 2103),
+    "enemy_moth_queen": (STYLE_ENEMY, "A large regal moth queen boss with wide dusty black wings with glowing purple eye spots, feathery antennae, a small crown of thorns, glowing purple eyes.", 2104),
+    "enemy_moth": (STYLE_ENEMY, "A small shabby zombie moth with torn black wings and glowing purple eyes.", 2105),
+    # Welt
+    "prop_tree": (STYLE_PROP, "A round fluffy pastel green deciduous tree with a short brown trunk.", 3101),
+    "prop_rock": (STYLE_PROP, "A cluster of grey-blue cave boulders with a few small pale ice-blue crystals growing from them.", 3102),
+    "prop_spike": (STYLE_PROP, "Two jagged ink-black thorny rock spikes with a single small glowing purple tip.", 3103),
+    "prop_ore": (STYLE_PROP, "A small grey rock mound with shiny silver metal ore veins and sparkling nuggets.", 3104),
+    "prop_crystal": (STYLE_PROP, "A small grey rock mound with three clear colorless raw crystals growing out of it.", 3105),
+    "bld_forge": (STYLE_PROP, "A small cozy village blacksmith hut with a peach-colored wall, terracotta roof, a chimney with a little smoke, an anvil beside the wooden door.", 3201),
+    "bld_grind": (STYLE_PROP, "A small cozy village gem cutter's workshop with pale blue walls, slate blue roof, a round grinding wheel and a sparkling gemstone sign above the wooden door.", 3202),
+    "bld_home": (STYLE_PROP, "A small cozy village cottage home with buttery yellow walls, ochre roof, round windows, flowers by the wooden door.", 3203),
+}
+
+
+def workflow(prompt: str, seed: int, prefix: str) -> dict:
+    return {
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux3-image-klein-base-int8-convrot.safetensors", "weight_dtype": "default"}},
+        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_4b_int8_convrot.safetensors", "type": "flux3", "device": "default"}},
+        "3": {"class_type": "VAELoader", "inputs": {"vae_name": "flux2-vae.safetensors"}},
+        "4": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["2", 0]}},
+        "5": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["2", 0]}},
+        "6": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+        "7": {"class_type": "KSampler", "inputs": {"seed": seed, "steps": 50, "cfg": 3.5, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
+                                                   "model": ["1", 0], "positive": ["4", 0], "negative": ["5", 0], "latent_image": ["6", 0]}},
+        "8": {"class_type": "VAEDecode", "inputs": {"samples": ["7", 0], "vae": ["3", 0]}},
+        "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": prefix, "images": ["8", 0]}},
+    }
+
+
+def post(path, data):
+    req = urllib.request.Request(URL + path, data=json.dumps(data).encode(), headers={"Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(req).read())
+
+
+def get(path):
+    return json.loads(urllib.request.urlopen(URL + path).read())
+
+
+def main():
+    names = sys.argv[1:] or list(ASSETS)
+    for name in names:
+        style, subject, seed = ASSETS[name]
+        wf = workflow(subject + " " + style, seed, "kleinod_" + name)
+        pid = post("/prompt", {"prompt": wf})["prompt_id"]
+        t0 = time.time()
+        while True:
+            h = get("/history/" + pid)
+            if pid in h:
+                st = h[pid].get("status", {})
+                if st.get("status_str") == "error":
+                    print(name, "FEHLER", json.dumps(st)[:500], flush=True)
+                    break
+                outs = h[pid]["outputs"].get("9", {}).get("images", [])
+                if outs:
+                    print(name, "ok", outs[0]["filename"], f"{time.time()-t0:.0f}s", flush=True)
+                    break
+            time.sleep(2)
+
+
+if __name__ == "__main__":
+    main()

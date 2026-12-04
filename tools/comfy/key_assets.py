@@ -1,0 +1,73 @@
+"""Stellt die generierten Sprites frei und kopiert sie ins Projekt.
+
+Aufruf (mit dem Python aus ComfyUI, dort sind numpy/scipy/PIL dabei):
+  "G:/Godot/Comfy Desktop Output/ComfyUI/standalone-env/python.exe" -I tools/comfy/key_assets.py
+
+Verfahren: Der weiße Hintergrund wird vom Bildrand aus geflutet (nur zusammenhängende,
+fast weiße Fläche), am Rand weich ausgeblendet und der Weiß-Saum herausgerechnet.
+Danach wird auf den Inhalt zugeschnitten und verkleinert.
+(Ersatz für rembg, solange kein Freisteller-Modell installiert ist.)
+"""
+import glob
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+SRC = "G:/Comfy-Desktop/ComfyUI-Shared/output"
+DST = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "sprites")
+MAX_SIDE = {"bld_": 384, "enemy_beetle": 384, "enemy_moth_queen": 384}
+DEFAULT_SIDE = 288
+
+
+def key(path, out_path, max_side):
+    img = np.asarray(Image.open(path).convert("RGB")).astype(np.float32)
+    dist = 255.0 - img.min(axis=2)  # 0 = reinweiß
+    bg_cand = dist < 22
+    lab, _ = ndimage.label(bg_cand)
+    border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    bg = np.isin(lab, list(border))
+    # weicher Rand: Pixel nahe am Hintergrund bekommen Alpha aus ihrer "Nicht-Weiße"
+    near = ndimage.binary_dilation(bg, iterations=3) & ~bg
+    alpha = np.ones(dist.shape, np.float32)
+    alpha[bg] = 0.0
+    soft = np.clip((dist - 10.0) / 60.0, 0.0, 1.0)
+    alpha[near] = soft[near]
+    # Weiß-Saum herausrechnen (Farbe = (c - (1-a)*255) / a)
+    a3 = np.maximum(alpha[..., None], 1e-3)
+    rgb = np.clip((img - (1.0 - a3) * 255.0) / a3, 0, 255)
+    rgba = np.dstack([rgb, alpha * 255.0]).astype(np.uint8)
+    ys, xs = np.nonzero(alpha > 0.05)
+    pad = 6
+    y0, y1 = max(0, ys.min() - pad), min(img.shape[0], ys.max() + pad)
+    x0, x1 = max(0, xs.min() - pad), min(img.shape[1], xs.max() + pad)
+    out = Image.fromarray(rgba[y0:y1, x0:x1], "RGBA")
+    s = max_side / max(out.size)
+    if s < 1:
+        out = out.resize((round(out.size[0] * s), round(out.size[1] * s)), Image.LANCZOS)
+    out.save(out_path)
+    return out.size
+
+
+def main():
+    os.makedirs(DST, exist_ok=True)
+    only = sys.argv[1:]
+    latest = {}
+    for p in sorted(glob.glob(os.path.join(SRC, "kleinod_*.png"))):
+        name = os.path.basename(p)[len("kleinod_"):].rsplit("_", 2)[0]
+        latest[name] = p  # höchste Nummer gewinnt
+    for name, p in latest.items():
+        if only and name not in only:
+            continue
+        side = DEFAULT_SIDE
+        for k, v in MAX_SIDE.items():
+            if name.startswith(k):
+                side = v
+        size = key(p, os.path.join(DST, name + ".png"), side)
+        print(name, size)
+
+
+if __name__ == "__main__":
+    main()
