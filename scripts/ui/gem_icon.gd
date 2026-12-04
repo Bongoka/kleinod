@@ -1,22 +1,44 @@
 class_name GemIcon
 extends Control
-## Kleines Stein-Symbol für Listen (Rohstein oder geschliffener Stein).
+## Kleines Stein-Symbol für Listen. Nutzt denselben Renderer wie die Schleifbank.
 
-var r: Array = []
-var type := "rubin"
-var glow := false
+var stone: Dictionary
+var spin := false
+var _gem: GemRenderer
+var _t := 0.0
 
-static func make(stone: Dictionary, size: float = 56.0) -> GemIcon:
+static func make(st: Dictionary, size: float = 56.0, spinning: bool = false) -> GemIcon:
 	var g := GemIcon.new()
-	g.r = stone.R
-	g.type = stone.type
-	g.glow = stone.get("name", "") != ""
+	g.stone = st
+	g.spin = spinning
 	g.custom_minimum_size = Vector2(size, size)
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return g
 
+func _ready() -> void:
+	_gem = GemRenderer.new()
+	var finished := stone.has("q")
+	_gem.polish_all = 1.0 if finished else 0.0
+	_gem.set_stone(stone.R, Data.GEM_TYPES[stone.type].color)
+	_gem.set_sparkle(0.6 if finished else 0.0)
+	add_child(_gem)
+	resized.connect(_layout)
+	_layout()
+	set_process(spin)
+
+func _layout() -> void:
+	if _gem:
+		_gem.position = size / 2.0
+		_gem.unit_scale = minf(size.x, size.y) / 2.0 / 135.0
+		_gem.refresh()
+
+func _process(dt: float) -> void:
+	_t += dt
+	_gem.rot_deg = sin(_t * 0.8) * 12.0
+	_gem.refresh()
+
 func _draw() -> void:
-	if r.is_empty():
-		return
-	var sc := minf(size.x, size.y) / 2.0 / 150.0
-	GemDraw.draw_gem(self, r, size / 2.0, sc, Data.GEM_TYPES[type].color, 0.0, glow)
+	if stone.get("name", "") != "":
+		var c := size / 2.0
+		for k in 4:
+			draw_circle(c, minf(size.x, size.y) * (0.5 - k * 0.06), Color(1, 0.85, 0.45, 0.07))

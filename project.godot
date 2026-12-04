@@ -19,14 +19,14 @@ config/icon="res://icon.svg"
 
 Data="*res://scripts/data.gd"
 Game="*res://scripts/game_state.gd"
+Sfx="*res://scripts/fx/sfx.gd"
 
 [display]
 
-window/size/viewport_width=540
-window/size/viewport_height=960
-window/size/window_width_override=495
-window/size/window_height_override=880
-window/handheld/orientation=1
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1600
+window/size/window_height_override=900
 
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"

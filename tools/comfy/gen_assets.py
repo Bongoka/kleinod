@@ -32,6 +32,11 @@ STYLE_PROP = (
     "Isolated on a perfectly plain flat pure white background, no shadow, no ground, no scenery, no text."
 )
 
+STYLE_BG = ("Soft painterly watercolor illustration in a children's book style, gentle paper texture, warm cozy atmosphere, "
+            "no characters, no text.")
+STYLE_TEX = ("Seamless tileable top-down texture, flat even lighting, soft watercolor painting on paper, "
+             "uniform density across the whole image, no objects, no horizon, no perspective, no text.")
+
 ASSETS = {
     # Helden
     "hero_bero": (STYLE_HERO, "A chubby friendly brown bear warrior, the tank of the group, wearing a simple dented iron chest plate, holding a round wooden shield, calm smile.", 1101),
@@ -53,17 +58,26 @@ ASSETS = {
     "bld_forge": (STYLE_PROP, "A small cozy village blacksmith hut with a peach-colored wall, terracotta roof, a chimney with a little smoke, an anvil beside the wooden door.", 3201),
     "bld_grind": (STYLE_PROP, "A small cozy village gem cutter's workshop with pale blue walls, slate blue roof, a round grinding wheel and a sparkling gemstone sign above the wooden door.", 3202),
     "bld_home": (STYLE_PROP, "A small cozy village cottage home with buttery yellow walls, ochre roof, round windows, flowers by the wooden door.", 3203),
+    # Schleifbank
+    "obj_wheel": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly straight from the front, perfectly circular"),
+                  "A round flat grey sandstone grinding wheel disc with fine radial grain and a small wooden center hub.", 3301),
+    # Hintergründe / Texturen (ohne Freistellen)
+    "bg_workshop": (STYLE_BG, "Interior of a cozy gem cutter's workshop at evening, a sturdy wooden workbench in the lower foreground, warm candle and lantern light, "
+                    "shelves with glass jars of colorful raw gemstones, hanging tools, soft dark vignette edges, the center of the picture calm and uncluttered.", 4101, (1472, 832)),
+    "tex_grass": (STYLE_TEX, "Soft pale green meadow grass with tiny scattered clover leaves and a few small light flowers.", 4201),
+    "tex_cave": (STYLE_TEX, "Cool grey-blue stone cave floor with small pebbles and faint cracks.", 4202),
+    "tex_nest": (STYLE_TEX, "Dark ink-black and deep violet organic ground with faint glowing purple veins and spores.", 4203),
 }
 
 
-def workflow(prompt: str, seed: int, prefix: str) -> dict:
+def workflow(prompt: str, seed: int, prefix: str, w: int = 1024, h: int = 1024) -> dict:
     return {
         "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux3-image-klein-base-int8-convrot.safetensors", "weight_dtype": "default"}},
         "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_4b_int8_convrot.safetensors", "type": "flux3", "device": "default"}},
         "3": {"class_type": "VAELoader", "inputs": {"vae_name": "flux2-vae.safetensors"}},
         "4": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["2", 0]}},
         "5": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["2", 0]}},
-        "6": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+        "6": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": w, "height": h, "batch_size": 1}},
         "7": {"class_type": "KSampler", "inputs": {"seed": seed, "steps": 50, "cfg": 3.5, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
                                                    "model": ["1", 0], "positive": ["4", 0], "negative": ["5", 0], "latent_image": ["6", 0]}},
         "8": {"class_type": "VAEDecode", "inputs": {"samples": ["7", 0], "vae": ["3", 0]}},
@@ -83,8 +97,9 @@ def get(path):
 def main():
     names = sys.argv[1:] or list(ASSETS)
     for name in names:
-        style, subject, seed = ASSETS[name]
-        wf = workflow(subject + " " + style, seed, "kleinod_" + name)
+        style, subject, seed, *size = ASSETS[name]
+        w, h = size[0] if size else (1024, 1024)
+        wf = workflow(subject + " " + style, seed, "kleinod_" + name, w, h)
         pid = post("/prompt", {"prompt": wf})["prompt_id"]
         t0 = time.time()
         while True:

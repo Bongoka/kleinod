@@ -1,12 +1,14 @@
 class_name World
 extends Node2D
 ## Die Oberwelt: Dorf, Wald, Höhle, Nest. Party laufen lassen, Erz und Kristalle abbauen,
-## Wespenschwärme und Bosse lösen Kämpfe aus. (Port aus map.js + Welt-Teil von main.js)
+## Wespenschwärme und Bosse lösen Kämpfe aus.
 
 signal building_entered(kind: String)
 signal fight_requested(enc: Dictionary, roamer: Dictionary)
 signal boss_approached(boss: Dictionary)
 signal toast(text: String)
+signal collected(text: String, color: Color, world_pos: Vector2)
+signal zone_entered(name: String)
 
 const MW := 88
 const MH := 40
@@ -20,12 +22,12 @@ const BUILDINGS := [
 	{"x": 8, "y": 10, "w": 3, "h": 3, "kind": "grind", "name": "Schleiferei", "tex": "bld_grind", "door": Vector2i(9, 13)},
 	{"x": 13, "y": 10, "w": 3, "h": 3, "kind": "home", "name": "Heim", "tex": "bld_home", "door": Vector2i(14, 13)},
 ]
-const GROUND := {"V": [Color("#bcd9a6"), Color("#b4d39e")], "A": [Color("#a9cf98"), Color("#a1c890")],
-	"B": [Color("#a4aebb"), Color("#9ba6b4")], "Q": [Color("#2d2438"), Color("#281f33")]}
+const ZONE_NAMES := {"V": "Dorf Kieselgrund", "A": "Glimmerwald", "B": "Kristallhöhle", "Q": "Mottennest"}
+const ZONE_TINT := {"V": Color(1.0, 0.98, 0.94), "A": Color(0.95, 1.0, 0.94), "B": Color(0.82, 0.88, 1.0), "Q": Color(0.72, 0.62, 0.86)}
 const PARTY_ORDER := ["otter", "baer", "fleder", "eule"]
 
-var active := true          # false, solange ein Fenster offen ist
-var grid := PackedByteArray()  # 0 frei, 1 Hindernis, 2 Wasser, 3 Gebäude, 4 Tor
+var active := true
+var grid := PackedByteArray()
 var player := {"pos": SPAWN, "face": 1, "moving": false, "trail": [], "lock": "", "t": 0.0}
 var nodes: Array = []
 var roamers: Array = []
@@ -36,8 +38,16 @@ var _ground: Node2D
 var _ysort: Node2D
 var _overlay: Node2D
 var _cam: Camera2D
+var _modulate: CanvasModulate
+var _ambient: CPUParticles2D
+var _dust: CPUParticles2D
 var _party_sprites: Array = []
 var _pointer_down := false
+var _zone := ""
+var _step_t := 0.0
+var _tink_t := 0.0
+var _sway: ShaderMaterial
+var _tex := {}
 
 static func hashf(x: float, y: float, s: float = 0.0) -> float:
 	var n := sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453
@@ -50,8 +60,14 @@ static func zone_of(x: int) -> String:
 	return "Q"
 
 func _ready() -> void:
+	_tex = {"grass": load("res://assets/tex/grass.png"), "cave": load("res://assets/tex/cave.png"), "nest": load("res://assets/tex/nest.png")}
+	_sway = ShaderMaterial.new()
+	_sway.shader = preload("res://shaders/sway.gdshader")
 	_build_map()
+	_modulate = CanvasModulate.new()
+	add_child(_modulate)
 	_ground = Node2D.new()
+	_ground.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_ground.draw.connect(_draw_ground)
 	add_child(_ground)
 	_ysort = Node2D.new()
@@ -62,18 +78,53 @@ func _ready() -> void:
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
 	_cam = Camera2D.new()
+	_cam.zoom = Vector2(1.2, 1.2)
 	_cam.limit_left = 0
 	_cam.limit_right = int(MW * TS)
 	_cam.limit_top = int((BAND0 - 2) * TS)
 	_cam.limit_bottom = int((BAND1 + 3) * TS)
 	_cam.position_smoothing_enabled = true
-	_cam.position_smoothing_speed = 8.0
+	_cam.position_smoothing_speed = 6.0
 	add_child(_cam)
+	_ambient = CPUParticles2D.new()
+	_ambient.amount = 70
+	_ambient.lifetime = 7.0
+	_ambient.preprocess = 7.0
+	_ambient.texture = UI.radial_tex()
+	_ambient.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_ambient.emission_rect_extents = Vector2(620, 380)
+	_ambient.gravity = Vector2(6, -6)
+	_ambient.initial_velocity_min = 4.0
+	_ambient.initial_velocity_max = 16.0
+	_ambient.spread = 180.0
+	_ambient.scale_amount_min = 0.02
+	_ambient.scale_amount_max = 0.06
+	_ambient.z_index = 9
+	add_child(_ambient)
+	_dust = CPUParticles2D.new()
+	_dust.amount = 16
+	_dust.lifetime = 0.6
+	_dust.texture = UI.radial_tex()
+	_dust.emitting = false
+	_dust.direction = Vector2(0, -1)
+	_dust.spread = 70.0
+	_dust.gravity = Vector2(0, -20)
+	_dust.initial_velocity_min = 10.0
+	_dust.initial_velocity_max = 30.0
+	_dust.scale_amount_min = 0.06
+	_dust.scale_amount_max = 0.14
+	var dg := Gradient.new()
+	dg.set_color(0, Color(0.95, 0.9, 0.8, 0.5))
+	dg.set_color(1, Color(0.95, 0.9, 0.8, 0))
+	_dust.color_ramp = dg
+	_dust.z_index = 1
+	add_child(_dust)
 	_place_obstacles()
 	_place_entities()
 	_make_party()
 	_cam.position = player.pos * TS
 	_cam.reset_smoothing()
+	_update_zone(true)
 
 # ------------------------------------------------------------- Karte
 func _build_map() -> void:
@@ -160,11 +211,14 @@ func _place_entities() -> void:
 				var types: Array = ["rubin", "topas", "smaragd"] if n.zone == "A" else ["saphir", "opal", "smaragd"]
 				n.gt = types[gi % 3]
 				gi += 1
-			n.sprite = _sprite("prop_crystal" if n.kind == "gem" else "prop_ore", n.pos, 50.0)
+			n.sprite = _sprite("prop_crystal" if n.kind == "gem" else "prop_ore", n.pos, 54.0, 46.0)
 			if n.kind == "gem":
-				n.sprite.modulate = Color.WHITE.lerp(Data.GEM_TYPES[n.gt].color, 0.65)
+				n.col = Color.WHITE.lerp(Data.GEM_TYPES[n.gt].color, 0.65)
 			elif n.kind == "silber":
-				n.sprite.modulate = Color("#dfe9ff")
+				n.col = Color("#dfe9ff")
+			else:
+				n.col = Color.WHITE
+			n.sprite.modulate = n.col
 			nodes.append(n)
 	var i := 0
 	for p in pick.call(25, 42, 7, 5, 5.0):
@@ -178,16 +232,22 @@ func _place_entities() -> void:
 			{"boss": "koenigin", "pos": Vector2(82.5, 20.5), "flag": "boss2", "tex": "enemy_moth_queen"}]:
 		b.dead = Game.s.flags.get(b.flag, false)
 		b.lock = false
-		b.sprite = _sprite(b.tex, b.pos, 120.0)
+		b.sprite = _sprite(b.tex, b.pos, 120.0, 110.0)
+		b.sprite.flip_h = true
 		b.sprite.visible = not b.dead
 		bosses.append(b)
 
 func _make_roamer(p: Vector2, zone: String, n: int) -> Dictionary:
 	var r := {"pos": p, "home": p, "zone": zone, "n": n, "dead": false, "respawn": 0.0, "vel": Vector2.ZERO,
-		"wt": 0.0, "chase": false, "sd": randf() * 9.0, "lock": false}
+		"wt": 0.0, "chase": false, "sd": randf() * 9.0, "alert": 0.0}
 	var holder := Node2D.new()
 	holder.position = p * TS
 	_ysort.add_child(holder)
+	var sh := Sprite2D.new()
+	sh.texture = UI.radial_tex()
+	sh.modulate = Color(0, 0, 0, 0.25)
+	sh.scale = Vector2(0.7, 0.25)
+	holder.add_child(sh)
 	r.node = holder
 	r.wasps = []
 	for k in n:
@@ -198,12 +258,23 @@ func _make_roamer(p: Vector2, zone: String, n: int) -> Dictionary:
 		r.wasps.append(s)
 	return r
 
-## Sprite am Fußpunkt (Kachel-Koordinaten), height = gewünschte Höhe in Pixeln.
-func _sprite(tex_name: String, tile_pos: Vector2, height: float) -> Sprite2D:
+## Sprite am Fußpunkt (Kachel-Koordinaten) mit weichem Schatten.
+func _sprite(tex_name: String, tile_pos: Vector2, height: float, shadow_w: float = 0.0) -> Sprite2D:
 	var s := _sprite_raw(tex_name, height)
 	s.position = tile_pos * TS
+	if shadow_w > 0:
+		_add_shadow(s, shadow_w)
 	_ysort.add_child(s)
 	return s
+
+func _add_shadow(s: Sprite2D, w: float) -> void:
+	var sh := Sprite2D.new()
+	sh.texture = UI.radial_tex()
+	sh.show_behind_parent = true
+	sh.modulate = Color(0.1, 0.12, 0.05, 0.32)
+	var ps := s.scale.x if s.scale.x != 0 else 1.0
+	sh.scale = Vector2(w / 128.0, w * 0.32 / 128.0) / ps
+	s.add_child(sh)
 
 func _sprite_raw(tex_name: String, height: float) -> Sprite2D:
 	var s := Sprite2D.new()
@@ -226,23 +297,25 @@ func _place_obstacles() -> void:
 			var base := Vector2(x + 0.5 + (v - 0.5) * 0.3, y + 0.95)
 			match z:
 				"V", "A":
-					var s := _sprite("prop_tree", base, 70.0 + v * 22.0)
-					s.modulate = Color(1, 1, 1).lerp(Color("#cfe8c0"), v * 0.6)
+					var s := _sprite("prop_tree", base, 74.0 + v * 26.0, 52.0)
+					s.modulate = Color(1, 1, 1).lerp(Color("#b9dca8") if z == "A" else Color("#e8f4d8"), v * 0.7)
+					s.material = _sway
 				"B":
-					_sprite("prop_rock", base, 40.0 + v * 12.0)
+					_sprite("prop_rock", base, 42.0 + v * 14.0, 50.0)
 				"Q":
-					_sprite("prop_spike", base, 56.0 + v * 18.0)
+					_sprite("prop_spike", base, 58.0 + v * 20.0, 40.0)
 	for b in BUILDINGS:
 		var s := _sprite(b.tex, Vector2(b.x + b.w / 2.0, b.y + b.h), 150.0)
 		var t := Data.tex(b.tex)
-		if t:  # auf Gebäudebreite begrenzen
+		if t:
 			var sc := minf(s.scale.x, (b.w * TS + 24.0) / t.get_width())
 			s.scale = Vector2(sc, sc)
+		_add_shadow(s, b.w * TS + 30.0)
 
 func _make_party() -> void:
 	for id in PARTY_ORDER:
 		var def := Data.hero_def(id)
-		var s := _sprite(def.tex, player.pos, 58.0 if id != "baer" else 64.0)
+		var s := _sprite(def.tex, player.pos, 58.0 if id != "baer" else 64.0, 34.0)
 		_party_sprites.append(s)
 
 # ------------------------------------------------------------- Kollision
@@ -275,14 +348,56 @@ func _unhandled_input(e: InputEvent) -> void:
 func release_pointer() -> void:
 	_pointer_down = false
 
+func screen_pos(world_px: Vector2) -> Vector2:
+	return get_viewport().get_canvas_transform() * world_px
+
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	player.t += dt
 	if active:
 		_update(dt)
-	_sync_sprites()
-	_cam.position = player.pos * TS
+	else:
+		player.moving = false
+	_sync_sprites(dt)
+	var look := Vector2(player.face * 40.0, 0) if player.moving else Vector2.ZERO
+	_cam.position = player.pos * TS + look
+	_ambient.position = _cam.get_screen_center_position()
 	_overlay.queue_redraw()
+	_update_zone(false)
+	# Summen naher Wespen
+	var nearest := 99.0
+	for r in roamers:
+		if not r.dead:
+			nearest = minf(nearest, player.pos.distance_to(r.pos))
+	if active and nearest < 7.0:
+		Sfx.loop("buzz_loop", lerpf(-12.0, -38.0, nearest / 7.0), 1.0)
+	else:
+		Sfx.stop_loop("buzz_loop")
+
+func _update_zone(force: bool) -> void:
+	var z := zone_of(floori(player.pos.x))
+	if z == _zone and not force:
+		return
+	_zone = z
+	var tw := create_tween()
+	tw.tween_property(_modulate, "color", ZONE_TINT[z], 0.0 if force else 1.2)
+	var g := Gradient.new()
+	match z:
+		"B":
+			g.set_color(0, Color(0.8, 0.9, 1.0, 0.0))
+			g.add_point(0.3, Color(0.85, 0.92, 1.0, 0.5))
+			g.set_color(1, Color(0.8, 0.9, 1.0, 0.0))
+		"Q":
+			g.set_color(0, Color(0.7, 0.2, 1.0, 0.0))
+			g.add_point(0.3, Color(0.8, 0.4, 1.0, 0.8))
+			g.set_color(1, Color(0.7, 0.2, 1.0, 0.0))
+		_:
+			g.set_color(0, Color(1, 1, 0.8, 0.0))
+			g.add_point(0.3, Color(1, 1, 0.85, 0.7))
+			g.set_color(1, Color(1, 1, 0.8, 0.0))
+	_ambient.color_ramp = g
+	if not force:
+		zone_entered.emit(ZONE_NAMES[z])
 
 func _update(dt: float) -> void:
 	_move_player(dt)
@@ -296,18 +411,27 @@ func _update(dt: float) -> void:
 		if d < 0.7:
 			player.lock = b.kind
 			_pointer_down = false
+			Sfx.play("whoosh", 1.2, -6.0)
 			building_entered.emit(b.kind)
 			return
 	var near = null
 	for n in nodes:
 		n.cool = maxf(0.0, n.cool - dt)
-		n.sprite.modulate.a = 0.45 if n.cool > 0 else 1.0
+		var c: Color = n.col
+		n.sprite.modulate = Color(c, 0.4) if n.cool > 0 else c
 		if p.distance_to(n.pos) < 1.2 and n.cool <= 0:
 			near = n
 		else:
 			n.prog = 0.0
+			n.sprite.rotation = 0.0
 	if near != null:
 		near.prog += dt
+		near.sprite.rotation = sin(player.t * 50.0) * 0.04 * near.prog
+		_tink_t -= dt
+		if _tink_t <= 0:
+			_tink_t = 0.22
+			Sfx.play("tink", 0.9 + near.prog * 0.4, -6.0)
+			_burst(near.pos * TS + Vector2(0, -20), near.col, 6, 120.0, 300.0)
 		if near.prog >= 0.9:
 			_collect(near)
 	for r in roamers:
@@ -320,7 +444,7 @@ func _update(dt: float) -> void:
 			if d > 3.5:
 				b.lock = false
 			continue
-		if d < 2.0:
+		if d < 2.4:
 			b.lock = true
 			_pointer_down = false
 			boss_approached.emit(b)
@@ -342,7 +466,7 @@ func _move_player(dt: float) -> void:
 			dir = (tp - player.pos) / d
 	elif dir != Vector2.ZERO:
 		dir = dir.normalized()
-	var sp := 3.4
+	var sp := 3.6
 	var p: Vector2 = player.pos
 	var nx := p.x + dir.x * sp * dt
 	var ny := p.y + dir.y * sp * dt
@@ -350,10 +474,16 @@ func _move_player(dt: float) -> void:
 		p.x = nx
 	if not _blocked(p.x, ny, 0.3) and not _node_blocked(p.x, ny):
 		p.y = ny
+	var moved: bool = p.distance_to(player.pos) > 0.001
 	player.pos = p
-	player.moving = dir != Vector2.ZERO
+	player.moving = moved
 	if dir.x != 0:
 		player.face = 1 if dir.x > 0 else -1
+	if moved:
+		_step_t -= dt
+		if _step_t <= 0:
+			_step_t = 0.28
+			Sfx.play("step", 1.0, -10.0, 0.15)
 	var trail: Array = player.trail
 	if trail.is_empty() or trail[0].distance_to(p) > 0.3:
 		trail.push_front(p)
@@ -367,13 +497,17 @@ func _update_roamer(r: Dictionary, dt: float) -> void:
 			r.dead = false
 			r.pos = r.home
 		return
+	r.alert = maxf(0.0, r.alert - dt)
 	var d: float = player.pos.distance_to(r.pos)
 	var dir := Vector2.ZERO
 	var sp := 0.0
 	if d < 3.4:
+		if not r.chase:
+			r.alert = 0.6
+			Sfx.play("alert", 1.0, -4.0)
 		r.chase = true
 		dir = (player.pos - r.pos) / maxf(d, 0.001)
-		sp = 1.5
+		sp = 1.7
 	else:
 		r.chase = false
 		r.wt -= dt
@@ -395,9 +529,9 @@ func _update_roamer(r: Dictionary, dt: float) -> void:
 	r.pos = rp
 	if d < 0.85:
 		_pointer_down = false
+		Sfx.stop_loop("buzz_loop")
 		fight_requested.emit(Data.roam_encounter(r.zone, r.n), r)
 
-## Nach dem Kampf: Schwarm besiegt -> respawnt später; sonst zurück nach Hause.
 func roamer_result(r: Dictionary, won: bool) -> void:
 	if won:
 		r.dead = true
@@ -413,100 +547,180 @@ func boss_defeated(b: Dictionary) -> void:
 
 func step_back_from(b: Dictionary) -> void:
 	var p: Vector2 = player.pos
-	p.x -= signf(b.pos.x - p.x) * 1.2
+	p.x -= signf(b.pos.x - p.x) * 1.4
 	player.pos = p
 
 func respawn_player() -> void:
 	player.pos = SPAWN
 	player.trail.clear()
+	_cam.position = player.pos * TS
+	_cam.reset_smoothing()
 
 func _collect(n: Dictionary) -> void:
 	n.cool = 50.0
 	n.prog = 0.0
+	n.sprite.rotation = 0.0
+	var wp: Vector2 = n.pos * TS + Vector2(0, -30)
+	_burst(wp, n.col, 28, 260.0, 200.0)
+	Sfx.play("collect")
 	if n.kind == "gem":
 		var grade := (1 + randi() % 2) if n.zone == "A" else (2 + randi() % 2)
 		Game.add_stone(n.gt, grade)
 		var nm: String = Data.GEM_TYPES[n.gt].name
-		_float(n.pos, "+ Roh-" + nm)
-		toast.emit("Roh-%s %s gefunden" % [nm, Data.stars(grade)])
+		collected.emit("Roh-%s %s" % [nm, Data.stars(grade)], Data.GEM_TYPES[n.gt].color, wp)
 	else:
 		Game.s.mats[n.kind] += 2
-		var nm: String = Data.METALS[n.kind].name
-		_float(n.pos, "+2 " + nm)
-		toast.emit("+2 " + nm)
+		collected.emit("+2 " + Data.METALS[n.kind].name, Color("#c9d3de"), wp)
 	Game.save()
 
-func _float(p: Vector2, text: String) -> void:
-	floats.append({"pos": p, "text": text, "age": 0.0})
+func _burst(p: Vector2, col: Color, amount: int, speed: float, gravity: float) -> void:
+	var cp := CPUParticles2D.new()
+	cp.amount = amount
+	cp.lifetime = 0.7
+	cp.one_shot = true
+	cp.explosiveness = 1.0
+	cp.texture = UI.radial_tex()
+	cp.scale_amount_min = 0.04
+	cp.scale_amount_max = 0.12
+	cp.direction = Vector2(0, -1)
+	cp.spread = 80.0
+	cp.initial_velocity_min = speed * 0.4
+	cp.initial_velocity_max = speed
+	cp.gravity = Vector2(0, gravity)
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(col, 0))
+	cp.color_ramp = g
+	cp.position = p
+	cp.z_index = 11
+	add_child(cp)
+	cp.emitting = true
+	cp.finished.connect(cp.queue_free)
 
 # ------------------------------------------------------------- Darstellung
-func _sync_sprites() -> void:
+func _sync_sprites(dt: float) -> void:
 	var trail: Array = player.trail
 	for i in _party_sprites.size():
 		var pt: Vector2 = player.pos
 		if i > 0 and not trail.is_empty():
 			pt = trail[mini(trail.size() - 1, i * 3)]
 		var s: Sprite2D = _party_sprites[i]
-		var bob := absf(sin(player.t * 10.0 + i)) * 3.0 if player.moving else 0.0
+		var ph: float = player.t * 11.0 + i * 1.3
+		var hop := absf(sin(ph)) if player.moving else 0.0
 		s.position = pt * TS + Vector2(0, 8)
-		s.offset.y = -s.texture.get_height() - bob / s.scale.y if s.texture else 0.0
+		var base := (58.0 if i != 1 else 64.0) / s.texture.get_height()
+		var sq := (0.06 * cos(ph * 2.0)) if player.moving else 0.02 * sin(player.t * 2.5 + i)
+		s.scale = Vector2(base * (1.0 + sq), base * (1.0 - sq))
+		s.offset.y = -s.texture.get_height() - hop * 7.0 / base
+		s.rotation = (sin(ph) * 0.06) if player.moving else 0.0
 		s.flip_h = player.face < 0
+	_dust.position = player.pos * TS + Vector2(0, 8)
+	_dust.emitting = player.moving
 	for r in roamers:
 		r.node.visible = not r.dead
 		r.node.position = r.pos * TS
+		var speed := 2.4 if r.chase else 0.8
 		for k in r.wasps.size():
-			var a: float = k / float(r.n) * TAU + player.t * 0.8 + r.sd
+			var a: float = k / float(r.n) * TAU + player.t * speed + r.sd
 			var w: Sprite2D = r.wasps[k]
-			w.position = Vector2(cos(a) * 22.0, sin(a) * 12.0 + sin(player.t * 5.0 + k) * 3.0 - 8.0)
+			w.position = Vector2(cos(a) * 22.0, sin(a) * 12.0 + sin(player.t * 9.0 + k) * 3.0 - 18.0)
 			w.flip_h = cos(a + 1.57) < 0
 	for b in bosses:
 		b.sprite.visible = not b.dead
 		if not b.dead:
-			b.sprite.offset.y = -b.sprite.texture.get_height() + sin(player.t * 2.0) * 8.0
+			var t: Texture2D = b.sprite.texture
+			b.sprite.offset.y = -t.get_height() + sin(player.t * 2.0) * 10.0
+			var br := 1.0 + 0.04 * sin(player.t * 1.6)
+			var bs: float = 120.0 / t.get_height()
+			b.sprite.scale = Vector2(bs * br, bs / br)
 
 func _draw_ground() -> void:
 	var c := _ground
-	for y in range(BAND0 - 3, BAND1 + 4):
-		for x in MW:
-			var z := zone_of(x)
-			var col: Color = GROUND[z][(x + y) & 1]
-			if z == "V" and (y == 14 or y == 15 or ((x == 4 or x == 9 or x == 14) and y <= 16 and y >= 13)):
-				col = Color("#e8dcb8")
-			var rect := Rect2(x * TS, y * TS, TS + 1, TS + 1)
-			c.draw_rect(rect, col)
-			var g := grid[y * MW + x]
-			if g == 2:
-				c.draw_rect(rect, Color("#9fc9e0"))
-				c.draw_arc(rect.get_center(), 7, 0, PI, 8, Color(1, 1, 1, 0.5), 1.5)
-			elif hashf(x, y, 8) > 0.86:
-				var dc := Color(0.69, 0.15, 1, 0.35) if z == "Q" else Color(1, 1, 1, 0.2)
-				c.draw_rect(Rect2(x * TS + hashf(x, y, 2) * 34, y * TS + hashf(x, y, 4) * 34, 4, 2), dc)
-			if z == "Q" and hashf(x, y, 11) > 0.93:
-				c.draw_polyline(PackedVector2Array([Vector2(x * TS, y * TS + 10), Vector2(x * TS + 20, y * TS + 22),
-					Vector2(x * TS + 44, y * TS + 16)]), Color(0.69, 0.15, 1, 0.5), 2.0)
-			if g == 4 and not Game.s.flags.get("boss1", false):
-				c.draw_rect(rect, Color(0.94, 0.94, 0.97, 0.9))
-				c.draw_line(rect.position, rect.end, Color(0.47, 0.47, 0.55, 0.6), 1.5)
-				c.draw_line(Vector2(rect.end.x, rect.position.y), Vector2(rect.position.x, rect.end.y), Color(0.47, 0.47, 0.55, 0.6), 1.5)
+	var y0 := (BAND0 - 3) * TS
+	var y1 := (BAND1 + 4) * TS
+	var zones := [[0, 52, "grass", Color(1, 1, 1)], [52, 74, "cave", Color(1, 1, 1)], [74, MW, "nest", Color(1, 1, 1)]]
+	for z in zones:
+		var r := Rect2(z[0] * TS, y0, (z[1] - z[0]) * TS, y1 - y0)
+		c.draw_texture_rect_region(_tex[z[2]], r, r, z[3])
+	# Wald etwas satter
+	c.draw_rect(Rect2(22 * TS, y0, 30 * TS, y1 - y0), Color(0.3, 0.5, 0.2, 0.08))
+	# weiche Zonenübergänge
+	for bx in [52, 74]:
+		for k in 12:
+			var a := 0.5 * (1.0 - k / 12.0)
+			c.draw_rect(Rect2(bx * TS - 6 * (k + 1), y0, 6, y1 - y0), Color(0.2, 0.2, 0.25, a * 0.35))
+			c.draw_rect(Rect2(bx * TS + 6 * k, y0, 6, y1 - y0), Color(0.1, 0.1, 0.15, a * 0.35))
+	# Pfade (weich)
+	var sand := Color("#ead9b0")
+	for x in range(1, 21):
+		for y in [14, 15]:
+			_soft_blob(c, Vector2(x + 0.5, y + 0.5) * TS, 30.0, sand)
+	for dx in [4, 9, 14]:
+		for y in range(13, 17):
+			_soft_blob(c, Vector2(dx + 0.5, y + 0.5) * TS, 26.0, sand)
+	for x in range(20, 86):
+		var yy := 20.0 + sin(x * 0.35) * 0.9
+		var col := Color(0.85, 0.78, 0.6, 0.35) if x < 52 else (Color(0.75, 0.8, 0.9, 0.3) if x < 74 else Color(0.5, 0.25, 0.6, 0.3))
+		_soft_blob(c, Vector2(x + 0.5, yy + 0.5) * TS, 34.0, col)
+	# Teich
+	var pond := Rect2(15 * TS, 22 * TS, 5 * TS, 5 * TS)
+	c.draw_texture_rect(UI.radial_tex(), pond.grow(30), false, Color(0.3, 0.45, 0.3, 0.35))
+	for k in 3:
+		c.draw_circle(pond.get_center(), pond.size.x * (0.62 - k * 0.04), Color("#8fc4dc").lerp(Color("#b8dcec"), k * 0.4))
+	for i in 30:
+		var p := Vector2(hashf(i, 1, 2), hashf(i, 2, 3)) * Vector2(MW * TS, (BAND1 - BAND0) * TS) + Vector2(0, BAND0 * TS)
+		var zx := zone_of(int(p.x / TS))
+		if zx == "V" or zx == "A":
+			c.draw_circle(p, 3, Color(1, 1, 1, 0.5))
+			c.draw_circle(p + Vector2(5, 2), 2.5, Color(1, 0.9, 0.5, 0.6))
+
+func _soft_blob(c: CanvasItem, p: Vector2, r: float, col: Color) -> void:
+	c.draw_texture_rect(UI.radial_tex(), Rect2(p - Vector2(r, r) * 1.3, Vector2(r, r) * 2.6), false, col)
 
 func _draw_overlay() -> void:
 	var c := _overlay
-	var f := ThemeDB.fallback_font
+	var f := UI.font_head()
+	var t: float = player.t
+	# Teich-Wellen
+	var pc := Vector2(17.5, 24.5) * TS
+	for k in 3:
+		var ph := fmod(t * 0.4 + k / 3.0, 1.0)
+		c.draw_arc(pc + Vector2(sin(k * 2.0) * 40, cos(k * 3.0) * 30), 8 + ph * 40, 0, TAU, 32, Color(1, 1, 1, 0.4 * (1 - ph)), 2.0, true)
+	# Tor (magische Barriere)
+	if not Game.s.flags.get("boss1", false):
+		for y in range(18, 23):
+			var r := Rect2(GATEX * TS, y * TS, TS, TS)
+			c.draw_rect(r, Color(0.85, 0.75, 1.0, 0.35 + 0.15 * sin(t * 3 + y)))
+		for k in 6:
+			var yy := 18 * TS + fmod(t * 40.0 + k * 40.0, 5 * TS)
+			c.draw_line(Vector2(GATEX * TS + 4, yy), Vector2(GATEX * TS + TS - 4, yy), Color(1, 1, 1, 0.6), 2.0)
+	# Gebäudenamen + Türhinweis
 	for b in BUILDINGS:
-		var p := Vector2((b.x + b.w / 2.0) * TS, b.y * TS - 32)
-		_outlined_text(c, f, p, b.name, 16, UI.INK, Color(1, 1, 1, 0.8))
+		var p := Vector2((b.x + b.w / 2.0) * TS, b.y * TS - 30)
+		_outlined_text(c, f, p, b.name, 18, UI.INK, Color(1, 1, 1, 0.85))
+		var door := (Vector2(b.door) + Vector2(0.5, 0.5))
+		if player.pos.distance_to(door) < 3.0:
+			var bob := sin(t * 5.0) * 4.0
+			_outlined_text(c, f, door * TS + Vector2(0, -26 + bob), "▼", 22, UI.GOLD, Color(0.2, 0.15, 0.05, 0.8))
+	# Abbau-Fortschritt
 	for n in nodes:
 		if n.prog > 0:
-			var cp: Vector2 = n.pos * TS + Vector2(0, -62)
-			c.draw_arc(cp, 10, -PI / 2, -PI / 2 + TAU * minf(1.0, n.prog / 0.9), 24, Color("#ffd978"), 4.0)
+			var cp: Vector2 = n.pos * TS + Vector2(0, -74)
+			c.draw_circle(cp, 15, Color(0, 0, 0, 0.35))
+			c.draw_arc(cp, 12, -PI / 2, -PI / 2 + TAU * minf(1.0, n.prog / 0.9), 32, UI.GOLD, 5.0, true)
+		elif n.cool <= 0 and player.pos.distance_to(n.pos) < 4.0:
+			var sp: Vector2 = n.pos * TS + Vector2(8, -40)
+			var tw := 0.5 + 0.5 * sin(t * 4.0 + n.pos.x)
+			c.draw_texture_rect(UI.radial_tex(), Rect2(sp - Vector2(10, 10), Vector2(20, 20)), false, Color(1, 1, 1, tw * 0.8))
 	for r in roamers:
 		if not r.dead and r.chase:
-			_outlined_text(c, f, r.pos * TS + Vector2(0, -52), "!", 26, UI.EVIL, Color(1, 1, 1, 0.9))
+			var s: float = 1.0 + r.alert * 1.2
+			_outlined_text(c, f, r.pos * TS + Vector2(0, -60), "!", int(30 * s), UI.EVIL, Color(1, 1, 1, 0.95))
 	for b in bosses:
 		if not b.dead:
 			var cp: Vector2 = b.pos * TS + Vector2(0, -50)
-			for k in 4:
-				c.draw_circle(cp, 90.0 - k * 18.0, Color(0.69, 0.15, 1, 0.05))
+			var pulse := 0.5 + 0.5 * sin(t * 2.0)
+			c.draw_texture_rect(UI.radial_tex(), Rect2(cp - Vector2(150, 110), Vector2(300, 220)), false, Color(0.69, 0.15, 1, 0.18 + 0.12 * pulse))
 	for fl in floats:
 		var a := clampf(1.0 - fl.age / 1.4, 0, 1)
 		_outlined_text(c, f, fl.pos * TS + Vector2(0, -60 - fl.age * 28.0), fl.text, 17, Color(1, 1, 1, a), Color(0.12, 0.16, 0.2, 0.7 * a))
@@ -514,5 +728,5 @@ func _draw_overlay() -> void:
 static func _outlined_text(c: CanvasItem, f: Font, center: Vector2, text: String, fs: int, col: Color, outline: Color) -> void:
 	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var p := center - Vector2(w / 2.0, 0)
-	c.draw_string_outline(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, outline)
+	c.draw_string_outline(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, outline)
 	c.draw_string(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)

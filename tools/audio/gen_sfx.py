@@ -1,0 +1,221 @@
+"""Erzeugt alle Soundeffekte und die Musik prozedural (Synthese mit numpy, keine Fremd-Samples).
+
+Aufruf (Python aus ComfyUI, dort ist numpy dabei):
+  "G:/Godot/Comfy Desktop Output/ComfyUI/standalone-env/python.exe" -I tools/audio/gen_sfx.py
+Ausgabe: assets/sfx/*.wav (44.1 kHz, 16 bit, mono). Loops sind nahtlos (periodisch erzeugt).
+"""
+import os
+import wave
+
+import numpy as np
+
+SR = 44100
+OUT = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "sfx")
+rng = np.random.default_rng(7)
+
+
+def t_axis(dur):
+    return np.arange(int(SR * dur)) / SR
+
+
+def env(n, a=0.005, d=0.2, curve=4.0):
+    """Attack linear, dann exponentieller Abfall über die Länge."""
+    t = np.arange(n) / SR
+    e = np.minimum(1.0, t / max(a, 1e-4))
+    e *= np.exp(-curve * np.maximum(0, t - a) / max(d, 1e-4))
+    return e
+
+
+def band_noise(n, lo, hi, periodic=True):
+    """Bandpass-Rauschen per FFT. periodic=True ergibt einen nahtlosen Loop."""
+    x = rng.standard_normal(n)
+    f = np.fft.rfft(x)
+    fr = np.fft.rfftfreq(n, 1 / SR)
+    mask = np.exp(-0.5 * ((np.log(np.maximum(fr, 1)) - np.log(np.sqrt(lo * hi))) / (0.5 * np.log(hi / lo) + 1e-6)) ** 2)
+    y = np.fft.irfft(f * mask, n)
+    return y / (np.abs(y).max() + 1e-9)
+
+
+def sine(freq, t, phase=0.0):
+    return np.sin(2 * np.pi * freq * t + phase)
+
+
+def bell(freq, dur, decay=1.0, partials=((1, 1.0), (2.0, 0.5), (3.01, 0.28), (4.2, 0.18), (5.43, 0.1))):
+    t = t_axis(dur)
+    y = np.zeros_like(t)
+    for k, (m, a) in enumerate(partials):
+        y += a * sine(freq * m, t) * np.exp(-t * (2.5 + k * 1.6) / decay)
+    return y * np.minimum(1, t / 0.002)
+
+
+def pluck(freq, dur, bright=0.5):
+    t = t_axis(dur)
+    y = sine(freq, t) + bright * 0.5 * sine(freq * 2, t) + bright * 0.25 * sine(freq * 3, t)
+    return y * env(len(t), 0.003, dur * 0.35)
+
+
+def mix(*parts):
+    n = max(len(p[0]) + int(p[1] * SR) for p in parts)
+    y = np.zeros(n)
+    for arr, off, *g in parts:
+        o = int(off * SR)
+        y[o:o + len(arr)] += arr * (g[0] if g else 1.0)
+    return y
+
+
+def save(name, y, peak=0.85, fade_out=True):
+    y = np.asarray(y, dtype=np.float64)
+    if fade_out:
+        k = min(len(y), int(0.01 * SR))
+        y[-k:] *= np.linspace(1, 0, k)
+    y = y / (np.abs(y).max() + 1e-9) * peak
+    data = (y * 32767).astype(np.int16)
+    os.makedirs(OUT, exist_ok=True)
+    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(data.tobytes())
+
+
+def note(n):  # MIDI -> Hz
+    return 440.0 * 2 ** ((n - 69) / 12)
+
+
+def main():
+    # --- Schleifen ---------------------------------------------------------
+    n = SR * 2
+    t = np.arange(n) / SR
+    grit = band_noise(n, 1800, 6500)
+    rasp = band_noise(n, 300, 1200)
+    am = 0.75 + 0.25 * np.sin(2 * np.pi * 23 * t)  # 23 Hz = ganzzahlig in 2 s
+    whine = 0.18 * sine(880, t) + 0.08 * sine(1320, t)
+    save("grind_loop", (grit * 0.7 + rasp * 0.5) * am + whine, 0.8, fade_out=False)
+    hum = 0.6 * sine(110, t) + 0.3 * sine(220, t) + 0.15 * sine(330, t) + 0.25 * band_noise(n, 80, 400)
+    save("wheel_hum", hum * (0.85 + 0.15 * np.sin(2 * np.pi * 4 * t)), 0.6, fade_out=False)
+    tt = t_axis(0.03)
+    save("tick", band_noise(len(tt), 2500, 7000, False) * env(len(tt), 0.0005, 0.006), 0.6)
+    tt = t_axis(0.06)
+    save("beep", sine(1760, tt) * env(len(tt), 0.002, 0.03), 0.5)
+    save("perfect", mix((bell(note(84), 1.6), 0), (bell(note(91), 1.4), 0.07, 0.8), (bell(note(96), 1.2), 0.14, 0.5)), 0.8)
+    save("good", bell(note(79), 1.0, 0.8), 0.6)
+    tt = t_axis(0.5)
+    thump = sine(70, tt) * np.exp(-tt * 12)
+    crk = band_noise(len(tt), 1500, 9000, False) * np.exp(-tt * 30) * (rng.random(len(tt)) > 0.6)
+    save("crack", thump * 0.9 + crk * 1.2, 0.85)
+    # --- UI ------------------------------------------------------------------
+    tt = t_axis(0.05)
+    save("click", sine(1300, tt) * env(len(tt), 0.001, 0.015) + 0.4 * band_noise(len(tt), 2000, 6000, False) * env(len(tt), 0.0005, 0.004), 0.5)
+    tt = t_axis(0.04)
+    save("hover", sine(2100, tt) * env(len(tt), 0.002, 0.012), 0.25)
+    tt = t_axis(0.45)
+    sweep = band_noise(len(tt), 400, 4000, False) * np.sin(np.pi * np.minimum(1, tt / 0.45)) ** 2
+    save("whoosh", sweep, 0.45)
+    tt = t_axis(0.02)
+    save("count", sine(2600, tt) * env(len(tt), 0.001, 0.006), 0.3)
+    tt = t_axis(0.5)
+    stamp = sine(55, tt) * np.exp(-tt * 14) + 0.6 * band_noise(len(tt), 200, 2500, False) * np.exp(-tt * 25)
+    save("stamp", stamp, 0.9)
+    tt = t_axis(1.3)
+    rise = band_noise(len(tt), 500, 5000, False) * (tt / 1.3) ** 2 + 0.4 * sine(220 + 440 * (tt / 1.3) ** 2, tt) * (tt / 1.3)
+    save("reveal", rise, 0.6)
+    # --- Welt ----------------------------------------------------------------
+    save("collect", mix((pluck(note(84), 0.3), 0), (pluck(note(88), 0.3), 0.06), (pluck(note(91), 0.3), 0.12), (bell(note(96), 0.9), 0.18, 0.7)), 0.75)
+    tink = bell(note(90), 0.35, 0.25, ((1, 1), (2.76, 0.6), (5.4, 0.35), (8.9, 0.2)))
+    save("tink", tink, 0.55)
+    tt = t_axis(0.09)
+    save("step", band_noise(len(tt), 300, 2500, False) * env(len(tt), 0.004, 0.03), 0.22)
+    n = SR
+    t = np.arange(n) / SR
+    saw = sum(np.sin(2 * np.pi * 190 * k * t) / k for k in range(1, 9))
+    buzz = saw * (0.7 + 0.3 * np.sin(2 * np.pi * 31 * t))
+    save("buzz_loop", buzz, 0.4, fade_out=False)
+    tt = t_axis(0.5)
+    alert = mix((pluck(note(76), 0.2, 1.0), 0), (pluck(note(83), 0.3, 1.0), 0.08))
+    save("alert", alert, 0.5)
+    # --- Kampf ---------------------------------------------------------------
+    tt = t_axis(0.18)
+    f = 160 * np.exp(-tt * 18) + 50
+    hit = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 20) + 0.5 * band_noise(len(tt), 800, 5000, False) * np.exp(-tt * 60)
+    save("hit", hit, 0.7)
+    tt = t_axis(0.4)
+    f = 120 * np.exp(-tt * 10) + 40
+    heavy = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 9) + 0.7 * band_noise(len(tt), 300, 4000, False) * np.exp(-tt * 25)
+    save("hit_heavy", heavy, 0.9)
+    tt = t_axis(0.16)
+    save("swing", band_noise(len(tt), 900, 5000, False) * np.sin(np.pi * tt / 0.16) ** 2, 0.35)
+    tt = t_axis(0.7)
+    gl = sum(sine(note(m) * (1 + 0.5 * tt / 0.7), tt) for m in (79, 83, 86)) * env(len(tt), 0.05, 0.4, 3)
+    save("heal", gl, 0.45)
+    tt = t_axis(1.0)
+    boom = np.sin(2 * np.pi * np.cumsum(60 * np.exp(-tt * 3) + 30) / SR) * np.exp(-tt * 4) + 0.6 * band_noise(len(tt), 100, 1500, False) * np.exp(-tt * 6)
+    save("boom", boom, 0.95)
+    tt = t_axis(0.9)
+    warn = (sine(note(45), tt) + 0.5 * sine(note(46), tt)) * (np.sin(2 * np.pi * 5 * tt) > 0) * env(len(tt), 0.01, 0.6, 2)
+    save("warn", warn, 0.5)
+    save("win", mix((pluck(note(72), 0.4), 0), (pluck(note(76), 0.4), 0.12), (pluck(note(79), 0.4), 0.24),
+                    (bell(note(84), 1.6), 0.36), (pluck(note(72) / 2, 1.2, 0.2), 0.36, 0.7)), 0.8)
+    save("lose", mix((pluck(note(67), 0.6, 0.2), 0), (pluck(note(63), 0.6, 0.2), 0.25), (pluck(note(60), 1.2, 0.2), 0.5)), 0.6)
+    tt = t_axis(0.6)
+    save("death", band_noise(len(tt), 200, 3000, False) * env(len(tt), 0.01, 0.2) + 0.5 * sine(90, tt) * np.exp(-tt * 8), 0.5)
+    # --- Musik: ruhige Spieluhr, 16 Takte, nahtlos ---------------------------
+    bpm = 84
+    beat = 60 / bpm
+    bars = 16
+    dur = bars * 4 * beat
+    music = np.zeros(int(SR * dur) + SR * 3)
+    chords = [(60, 64, 67), (57, 60, 64), (53, 57, 60), (55, 59, 62)]  # C Am F G
+    pattern = [0, 1, 2, 1, 3, 2, 1, 2]
+    mel = [76, 74, 72, 74, 76, 79, 76, 74, 72, 69, 72, 74, 72, 67, 69, 72]
+    for b in range(bars):
+        ch = chords[b % 4]
+        for k, p in enumerate(pattern):
+            m = ch[p % 3] + (12 if p == 3 else 0) + 12
+            o = int(SR * (b * 4 * beat + k * beat / 2))
+            s = bell(note(m), 1.8, 0.9) * 0.22
+            music[o:o + len(s)] += s
+        o = int(SR * b * 4 * beat)
+        pad = sum(sine(note(x), t_axis(4 * beat)) for x in ch) * env(int(SR * 4 * beat), 0.6, 4 * beat, 1.2) * 0.07
+        music[o:o + len(pad)] += pad
+        if b % 2 == 0:
+            s = bell(note(mel[b]), 2.5, 1.3) * 0.32
+            music[o:o + len(s)] += s
+            s = bell(note(mel[b + 1]), 2.5, 1.3) * 0.26
+            o2 = o + int(SR * 2 * beat)
+            music[o2:o2 + len(s)] += s
+    n = int(SR * dur)
+    tail = music[n:]
+    music = music[:n]
+    music[:len(tail)] += tail  # Ausklang an den Anfang falten -> nahtlos
+    save("music_village", music, 0.55, fade_out=False)
+    # Kampfmusik: gleiche Akkorde, schneller, dunkler, mit Puls
+    bpm = 120
+    beat = 60 / bpm
+    bars = 8
+    dur = bars * 4 * beat
+    music = np.zeros(int(SR * dur) + SR * 2)
+    chords = [(57, 60, 64), (53, 57, 60), (55, 58, 62), (52, 56, 59)]  # Am F Gm E
+    for b in range(bars):
+        ch = chords[b % 4]
+        for k in range(8):
+            o = int(SR * (b * 4 * beat + k * beat / 2))
+            s = pluck(note(ch[0] - 12), 0.25, 0.8) * (0.5 if k % 2 else 0.8)
+            music[o:o + len(s)] += s * 0.35
+            m = ch[(k * 2) % 3] + 12
+            s = pluck(note(m), 0.2, 0.6) * 0.18
+            music[o:o + len(s)] += s
+        for k in range(4):
+            o = int(SR * (b * 4 * beat + k * beat))
+            tt = t_axis(0.25)
+            kick = np.sin(2 * np.pi * np.cumsum(100 * np.exp(-tt * 25) + 45) / SR) * np.exp(-tt * 14)
+            music[o:o + len(kick)] += kick * 0.5
+    n = int(SR * dur)
+    tail = music[n:]
+    music = music[:n]
+    music[:len(tail)] += tail
+    save("music_battle", music, 0.5, fade_out=False)
+    print("ok", sorted(os.listdir(OUT)))
+
+
+if __name__ == "__main__":
+    main()

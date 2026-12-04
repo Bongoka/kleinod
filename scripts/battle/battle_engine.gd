@@ -3,8 +3,8 @@ extends RefCounted
 ## Kampflogik ohne Grafik (Port aus engine.js). Echtzeit, Positionen in einer 360x440-Arena.
 ## Die Ansicht (battle_view.gd) ruft tick() auf und liest heroes/enemies/teles/events.
 
-const AW := 360.0
-const AH := 440.0
+const AW := 640.0
+const AH := 360.0
 
 class Unit:
 	var team := "h"
@@ -33,6 +33,7 @@ class Unit:
 	var dead := false
 	var face := 1
 	var moving := false
+	var spawn_from := Vector2.ZERO
 	var cmd := {"t": "idle"}
 	var cd := {}
 	var queued := ""
@@ -52,7 +53,7 @@ var _nid := 1
 
 func _init(encounter: Dictionary, party: Array) -> void:
 	enc = encounter
-	var start := [Vector2(180, 300), Vector2(110, 335), Vector2(255, 355), Vector2(180, 398)]
+	var start := [Vector2(200, 190), Vector2(165, 270), Vector2(95, 120), Vector2(70, 235)]
 	for idx in party.size():
 		var p: Dictionary = party[idx]
 		var h := Unit.new()
@@ -114,7 +115,8 @@ func _mk_enemy(u: Dictionary, p: Vector2) -> Unit:
 	e.speed = u.get("speed", 80.0)
 	e.boss = u.get("boss", false)
 	e.mode = u.get("mode", "threat")
-	e.atk_t = u.spd * (0.4 + randf() * 0.8)
+	e.atk_t = u.spd * (0.4 + randf() * 0.8) + 0.6
+	e.face = -1
 	for h in heroes:
 		if h.def.role == "Tank":
 			e.threat[h.i] = 25.0
@@ -128,9 +130,11 @@ func _spawn_wave() -> void:
 	var n := w.size()
 	for k in n:
 		var u: Dictionary = w[k]
-		var x := 180.0 if u.get("boss", false) else clampf(40.0 + (k + 0.5) * (280.0 / n), 30.0, 330.0)
-		var y := 105.0 if u.get("boss", false) else 50.0 + (k % 2) * 40.0
-		_mk_enemy(u, Vector2(x, y))
+		var x := 500.0 if u.get("boss", false) else 480.0 + (k % 2) * 70.0
+		var y := 185.0 if u.get("boss", false) else clampf(70.0 + (k + 0.5) * (230.0 / n), 50.0, 320.0)
+		var e := _mk_enemy(u, Vector2(x + 220.0, y))  # kommen von rechts hereingeflogen
+		e.spawn_from = e.pos
+		e.pos = Vector2(x, y)
 
 func _move_toward(u: Unit, tp: Vector2, dt: float, stop: float) -> void:
 	var d := u.pos.distance_to(tp)
@@ -153,10 +157,11 @@ func _dmg_enemy(e: Unit, amt: float, h: Unit) -> void:
 		return
 	e.hp -= amt
 	e.threat[h.i] += amt * _threat_mul(h)
-	_ev("dmg", e.pos - Vector2(0, e.r), amt)
+	_ev("dmg", e.pos - Vector2(0, e.r), amt, {"u": e, "big": amt >= 50.0})
 	if e.hp <= 0:
 		e.hp = 0
 		e.dead = true
+		_ev("die", e.pos, 0, {"u": e})
 
 func _kill_hero(h: Unit) -> void:
 	h.hp = 0
@@ -174,15 +179,16 @@ func _dmg_hero(h: Unit, amt: float, kind: String) -> void:
 	if h.taunt > 0:
 		d *= 0.6
 	h.hp -= d
-	_ev("hdmg", h.pos - Vector2(0, 40), d)
+	_ev("hdmg", h.pos - Vector2(0, 40), d, {"u": h, "big": kind == "burst"})
 	if h.hp <= 0:
 		_kill_hero(h)
+		_ev("die", h.pos, 0, {"u": h})
 
 func _heal_hero(src: Unit, tg: Unit, amt: float) -> void:
 	if tg.dead:
 		return
 	tg.hp += minf(tg.max_hp - tg.hp, amt)
-	_ev("heal", tg.pos - Vector2(0, 40), amt)
+	_ev("heal", tg.pos - Vector2(0, 40), amt, {"u": tg})
 	for e in alive_enemies():
 		e.threat[src.i] += amt * 0.3
 
@@ -220,7 +226,7 @@ func cmd_attack(hi: int, e: Unit) -> void:
 	if h.dead or e == null or e.dead:
 		return
 	if h.def.role == "Heilerin":
-		h.cmd = {"t": "move", "p": Vector2(e.pos.x, minf(AH - 14, e.pos.y + 80))}
+		h.cmd = {"t": "move", "p": Vector2(maxf(20.0, e.pos.x - 150.0), e.pos.y)}
 		return
 	h.cmd = {"t": "attack", "target": e}
 
@@ -229,7 +235,7 @@ func cmd_support(hi: int, tg: Unit) -> void:
 	if h.dead or tg == null or tg.dead:
 		return
 	if h.def.role != "Heilerin":
-		h.cmd = {"t": "move", "p": tg.pos + Vector2(0, 30)}
+		h.cmd = {"t": "move", "p": tg.pos + Vector2(-34, 0)}
 		return
 	h.cmd = {"t": "support", "target": tg}
 
@@ -323,6 +329,7 @@ func _strike(h: Unit, e: Unit) -> void:
 	if h.atk_t > 0:
 		return
 	h.atk_t = h.def.spd
+	_ev("swing", h.pos, 0, {"u": h, "t": e})
 	if h.def.range > 50:
 		_ev("shot", h.pos - Vector2(0, 30), 0, {"to": e.pos - Vector2(0, 10)})
 	_dmg_enemy(e, h.def.atk * h.st.dmg, h)
@@ -440,6 +447,7 @@ func _update_enemy(e: Unit, dt: float) -> void:
 		_move_toward(e, tg.pos, dt, rg - 4.0)
 	elif e.atk_t <= 0:
 		e.atk_t = e.atk_int
+		_ev("swing", e.pos, 0, {"u": e, "t": tg})
 		if e.reach_range > 50:
 			_ev("shot", e.pos - Vector2(0, 20), 0, {"to": tg.pos - Vector2(0, 20), "e": true})
 		_dmg_hero(tg, e.atk, "melee")
@@ -477,11 +485,13 @@ func tick(dt: float) -> void:
 				if _has_tele("crush"):
 					continue
 				var tg: Unit = hs.pick_random()
+				_ev("warn", tg.pos)
 				teles.append({"src": "crush", "pos": tg.pos, "r": 58.0, "t": a.warn, "max": a.warn, "dmg": a.dmg, "name": "Zermalmen"})
 				a.t = a.every
 			"scream":
 				if boss == null or _has_tele("ring"):
 					continue
+				_ev("warn", boss.pos)
 				teles.append({"src": "ring", "pos": boss.pos, "r": 140.0, "t": a.warn, "max": a.warn, "dmg": a.dmg, "name": "Schrei"})
 				a.t = a.every
 			"rot":
@@ -499,7 +509,8 @@ func tick(dt: float) -> void:
 					continue
 				for n in a.count:
 					_mk_enemy({"name": "Motte", "kind": "mothling", "hp": 220.0, "atk": 12.0, "spd": 1.5, "r": 10.0, "speed": 95.0},
-						boss.pos + Vector2(40 if n else -40, 30))
+						boss.pos + Vector2(-30, 50 if n else -50))
+				_ev("txt", boss.pos - Vector2(0, 60), 0, {"s": "Kokons platzen!"})
 				a.t = a.every
 	# Telegraphen auslösen
 	var keep: Array = []
@@ -511,7 +522,7 @@ func tick(dt: float) -> void:
 		for h in alive_heroes():
 			if h.pos.distance_to(tl.pos) <= tl.r + h.r * 0.4:
 				_dmg_hero(h, tl.dmg, "burst")
-		_ev("boom", tl.pos, tl.r)
+		_ev("boom", tl.pos, tl.r, {"big": true})
 	teles = keep
 	# Überlappung auflösen
 	var all: Array[Unit] = alive_heroes()
