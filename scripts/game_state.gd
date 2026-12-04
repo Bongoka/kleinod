@@ -111,6 +111,11 @@ func load_game() -> bool:
 	for h in s.equip:
 		s.equip[h].weapon = int(s.equip[h].weapon)
 		s.equip[h].armor = int(s.equip[h].armor)
+	# Ohne Steine kann man nicht schleifen: leere Stände bekommen die Start-Rohsteine.
+	if s.stones.is_empty() and s.gems.is_empty():
+		for t in ["rubin", "topas", "smaragd"]:
+			add_stone(t, 1)
+		save()
 	return true
 
 func reset() -> void:
