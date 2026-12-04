@@ -1,0 +1,9 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Temporaere Dateien
+*.tmp
+
+# Godot-3-Rest
+.import/
