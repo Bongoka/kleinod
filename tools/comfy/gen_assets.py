@@ -170,6 +170,33 @@ ASSETS = {
     "fish_gold": (STYLE_PROP, "A shiny golden crucian carp fish with gleaming gold scales, side view facing right.", 3717),
     "fish_mond": (STYLE_PROP, "A magical pale silver-blue moonfish with softly glowing fins and tiny star-like spots, side view facing right.", 3718),
     "obj_boot": (STYLE_PROP, "An old soggy brown leather boot with a hole and a little pond weed hanging from it.", 3719),
+    # Draußen: Erz abbauen und Bäume fällen
+    "hero_finn_work": (STYLE_HERO.replace("three-quarter view facing right, standing", "seen exactly from the side, facing right, standing with feet apart"),
+                       "A cheerful slim river otter adventurer wearing a floppy green fishing hat, both empty paws held forward at chest height ready to grip a tool handle, holding nothing, determined look.", 1105),
+    "obj_pickaxe": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly from the side, flat"),
+                    "A sturdy miner's pickaxe with a long straight wooden handle pointing straight down and a curved iron double-pointed head at the top, horizontal.", 3801),
+    "obj_axe_stein": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly from the side, flat"),
+                      "A primitive stone axe: a grey chipped flint blade lashed with leather straps to the top of a straight wooden handle pointing straight down, blade facing right.", 3802),
+    "obj_axe_eisen": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly from the side, flat"),
+                      "A woodcutter's iron axe: a dark grey iron blade at the top of a straight wooden handle pointing straight down, blade facing right.", 3803),
+    "obj_axe_silber": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly from the side, flat"),
+                       "A fine woodcutter's axe with a gleaming polished pale blue-silver steel blade with a small engraved rune, at the top of a straight dark wooden handle pointing straight down, blade facing right.", 3804),
+    "tree_fichte": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen from the side"),
+                    "A single tall slim spruce fir tree with a straight brown trunk clearly visible at the bottom, dark green layered branches.", 3811, (768, 1024)),
+    "tree_eiche": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen from the side"),
+                   "A single sturdy old oak tree with a thick gnarled brown trunk clearly visible at the bottom, a wide round crown of green leaves.", 3812, (768, 1024)),
+    "tree_glut": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen from the side"),
+                  "A single magical ember tree with a dark charcoal trunk with softly glowing orange cracks, clearly visible at the bottom, and a crown of glowing orange-red autumn leaves.", 3813, (768, 1024)),
+    "log_fichte": (STYLE_PROP, "A short cut log of pale spruce wood with light bark, showing the round end with growth rings.", 3821),
+    "log_eiche": (STYLE_PROP, "A short cut log of dark brown oak wood with rough bark, showing the round end with growth rings.", 3822),
+    "log_glut": (STYLE_PROP, "A short cut log of charcoal black wood with glowing orange cracks, showing the round glowing end.", 3823),
+    "bg_quarry": (STYLE_BG, "A sunny rocky clearing at the edge of a forest, grey boulders and a low cliff face in the background, a few ferns, "
+                  "soft green grass on the ground in the lower third, the center of the picture calm and uncluttered.", 4105, (1472, 832)),
+    "bg_cavemine": (STYLE_BG, "Inside a softly lit crystal cave, dark blue-grey rock walls, a few small pale blue crystals glowing on the far walls, "
+                    "flat stone floor in the lower third, the center of the picture calm, dark and uncluttered.", 4106, (1472, 832)),
+    "bg_forest": (STYLE_BG, "A peaceful forest clearing in the morning, tall tree trunks in the background, soft light rays, mossy ground with ferns "
+                  "in the lower third, the center of the picture calm and uncluttered.", 4107, (1472, 832)),
+    "tex_rock": (STYLE_TEX, "Cross-section of layered grey-brown sedimentary rock with fine wavy strata lines and tiny pebbles, side view.", 4205),
     "bg_forge": (STYLE_BG, "Interior of a cozy village blacksmith forge at evening, a glowing stone hearth with orange embers on the far left, "
                  "tongs and hammers hanging on the wall, a heavy dark wooden workbench in the lower foreground, warm orange firelight, "
                  "soft dark vignette edges, the center of the picture calm, dark and uncluttered.", 4102, (1472, 832)),

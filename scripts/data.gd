@@ -66,6 +66,21 @@ const METALS := {
 	"mond":   {"name": "Mondmetall",  "pot": 1.4, "color": Color("#e8d79a")},
 }
 
+## Holzarten: hp = wie viele Axt-Treffer (bei Schaden 1), need = nötige Axt, fire = Güte-Bonus im Schmiedefeuer.
+const WOODS := {
+	"fichte": {"name": "Fichtenholz", "tree": "Fichte", "hp": 40.0, "need": 1, "fire": 0.03, "logs": 3},
+	"eiche":  {"name": "Eichenholz",  "tree": "Eiche",  "hp": 80.0, "need": 2, "fire": 0.07, "logs": 3},
+	"glut":   {"name": "Glutholz",    "tree": "Glutbaum", "hp": 130.0, "need": 3, "fire": 0.12, "logs": 2},
+}
+
+## Äxte: Schaden pro Hieb. Bessere Äxte schmiedet man in der Schmiede.
+const AXES := [
+	{},
+	{"name": "Steinaxt", "dmg": 1.0, "tex": "obj_axe_stein", "cost": {}},
+	{"name": "Eisenaxt", "dmg": 2.0, "tex": "obj_axe_eisen", "cost": {"eisen": 4, "fichte": 4}},
+	{"name": "Silberaxt", "dmg": 3.4, "tex": "obj_axe_silber", "cost": {"silber": 4, "eiche": 4}},
+]
+
 const WEAPONS := {
 	"schwert": {"name": "Schwert",      "hero": "otter",  "stat": "dmg"},
 	"hammer":  {"name": "Streitkolben", "hero": "baer",   "stat": "dmg"},

@@ -14,6 +14,7 @@ func _ready() -> void:
 	world = World.new()
 	add_child(world)
 	world.building_entered.connect(_open_building)
+	world.node_entered.connect(_open_node)
 	world.fight_requested.connect(_on_roamer_fight)
 	world.boss_approached.connect(_briefing)
 	world.toast.connect(toast)
@@ -109,8 +110,8 @@ func toast(text: String) -> void:
 
 func _update_hud() -> void:
 	var m: Dictionary = Game.s.mats
-	_mats.text = "Eisen %d · Silberstahl %d · Mondmetall %d · Rohsteine %d · Steine %d" % [
-		m.eisen, m.silber, m.mond, Game.s.stones.size(), Game.s.gems.size()]
+	_mats.text = "Eisen %d · Silberstahl %d · Mondmetall %d · Fichte %d · Eiche %d · Glutholz %d · Rohsteine %d · Steine %d" % [
+		m.eisen, m.silber, m.mond, m.get("fichte", 0), m.get("eiche", 0), m.get("glut", 0), Game.s.stones.size(), Game.s.gems.size()]
 	_hint.text = _hint_text()
 
 func _hint_text() -> String:
@@ -144,9 +145,14 @@ func _panel_workshop() -> void:
 	var sh := UI.sheet("Werkstatt", _close, 760.0)
 	var body: VBoxContainer = sh.body
 	body.add_child(UI.label("Schnelle Handwerks-Proben. Jede hat drei Stufen und merkt sich deine Bestwerte. Im Spiel: R = sofort nochmal, Esc = zurück.", 14, UI.SOFT, true))
+	body.add_child(_axe_card())
 	var cozy_head := false
+	var out_head := false
 	for m in Minis.LIST:
-		if m.get("cozy", false) and not cozy_head:
+		if m.get("outdoor", false) and not out_head:
+			out_head = true
+			body.add_child(UI.label("Draußen (hier zum Üben, Ausbeute gibt es nur in der Welt):", 16, UI.INK, true))
+		elif m.get("cozy", false) and not m.get("outdoor", false) and not cozy_head:
 			cozy_head = true
 			body.add_child(UI.label("Zum Entspannen – ohne Uhr, ohne Wertung:", 16, UI.INK, true))
 		var card := UI.card()
@@ -170,6 +176,42 @@ func _panel_workshop() -> void:
 		body.add_child(card)
 	_show(sh.root)
 
+## Werkzeug: aktuelle Axt und die nächste zum Schmieden.
+func _axe_card() -> Control:
+	var lvl := int(Game.s.get("axe", 1))
+	var card := UI.card()
+	var row := UI.hbox()
+	row.add_child(UI.tex_rect(Data.tex(Data.AXES[lvl].tex), Vector2(48, 60)))
+	var info := UI.vbox(0)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_child(UI.label("Deine Axt: %s" % Data.AXES[lvl].name, 18))
+	if lvl < Data.AXES.size() - 1:
+		var nx: Dictionary = Data.AXES[lvl + 1]
+		var parts := []
+		var can := true
+		for k in nx.cost:
+			var have := int(Game.s.mats.get(k, 0))
+			can = can and have >= int(nx.cost[k])
+			parts.append("%d %s (du hast %d)" % [nx.cost[k], Data.METALS[k].name if Data.METALS.has(k) else Data.WOODS[k].name, have])
+		info.add_child(UI.label("Nächste: %s – hackt schneller und schafft härteres Holz. Kostet %s." % [nx.name, ", ".join(parts)], 13, UI.SOFT, true))
+		row.add_child(info)
+		var b := UI.button("Schmieden", _craft_axe.bind(lvl + 1), "good" if can else "alt", 15)
+		b.disabled = not can
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(b)
+	else:
+		info.add_child(UI.label("Die beste Axt, die es gibt.", 13, UI.SOFT, true))
+		row.add_child(info)
+	card.add_child(row)
+	return card
+
+func _craft_axe(level: int) -> void:
+	if Game.craft_axe(level):
+		Sfx.play("anvil", 1.0, -2.0)
+		toast("%s geschmiedet!" % Data.AXES[level].name)
+		_update_hud()
+		_panel_workshop()
+
 func _open_mini(id: String, back: Callable = Callable()) -> void:
 	var m := Minis.by_id(id)
 	if m.script == "":
@@ -177,6 +219,21 @@ func _open_mini(id: String, back: Callable = Callable()) -> void:
 		return
 	var mg: MiniGame = load(m.script).new()
 	mg.closed.connect(back if back.is_valid() else _panel_workshop)
+	_show(mg)
+
+## Draußen: Erz abbauen oder Baum fällen (echte Ausbeute).
+func _open_node(n: Dictionary) -> void:
+	world.active = false
+	if n.kind == "tree":
+		var cg := ChopGame.new()
+		cg.tree = {"wood": n.wood, "practice": false}
+		cg.closed.connect(_close)
+		_show(cg)
+		return
+	var mg := MineGame.new()
+	var types: Array = world.node_types(n)
+	mg.deposit = {"kind": n.kind, "zone": n.zone, "types": types, "practice": false}
+	mg.closed.connect(_close)
 	_show(mg)
 
 func _panel_grind() -> void:

@@ -25,8 +25,8 @@ func _backup_unreadable() -> void:
 
 func new_game() -> void:
 	s = {"v": VERSION, "stones": [], "gems": [], "items": [],
-		"mats": {"eisen": 0, "silber": 0, "mond": 0},
-		"equip": {}, "crafts": 0, "flags": {}, "seq": 1, "tier": 1}
+		"mats": {"eisen": 0, "silber": 0, "mond": 0, "fichte": 0, "eiche": 0, "glut": 0},
+		"equip": {}, "crafts": 0, "flags": {}, "seq": 1, "tier": 1, "axe": 1}
 	# Grundausrüstung: einfache Eisen-Waffe und -Rüstung pro Held (die Schmiede kommt später).
 	for h in Data.HERO_DEFS:
 		var w := _new_item("weapon", h.weapon, "eisen", 0.6)
@@ -119,6 +119,25 @@ func socket_gem(item: Dictionary, gem_id: int) -> void:
 	item.socket = gem_id
 	save()
 
+## Bestes vorhandenes Holz fürs Schmiedefeuer ("" = keins). Besseres Holz brennt heißer.
+func best_wood() -> String:
+	for k in ["glut", "eiche", "fichte"]:
+		if int(s.mats.get(k, 0)) > 0:
+			return k
+	return ""
+
+## Neue Axt schmieden, wenn genug Material da ist.
+func craft_axe(level: int) -> bool:
+	var cost: Dictionary = Data.AXES[level].cost
+	for k in cost:
+		if int(s.mats.get(k, 0)) < int(cost[k]):
+			return false
+	for k in cost:
+		s.mats[k] = int(s.mats[k]) - int(cost[k])
+	s.axe = maxi(int(s.get("axe", 1)), level)
+	save()
+	return true
+
 ## Güte einer geschmiedeten Waffe aus dem Ergebnis des Rhythmus-Schmiedens (0..1).
 ## Die Grundausrüstung hat 60 %; das entspricht etwa 43 % Treffsicherheit.
 func forge_quality(score: float) -> float:
@@ -183,8 +202,12 @@ func load_game() -> bool:
 			t = maxi(t, int(g.grade))
 		s.tier = t
 	s.tier = int(s.tier)
+	for k in ["fichte", "eiche", "glut"]:
+		if not s.mats.has(k):
+			s.mats[k] = 0
 	for k in s.mats:
 		s.mats[k] = int(s.mats[k])
+	s.axe = int(s.get("axe", 1))
 	for st in s.stones:
 		for k in ["id", "grade"]:
 			st[k] = int(st[k])

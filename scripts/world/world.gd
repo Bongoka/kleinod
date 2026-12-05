@@ -8,6 +8,7 @@ signal fight_requested(enc: Dictionary, roamer: Dictionary)
 signal boss_approached(boss: Dictionary)
 signal toast(text: String)
 signal collected(text: String, color: Color, world_pos: Vector2)
+signal node_entered(node: Dictionary)      # Erzvorkommen, Kristall oder Baum: öffnet das passende Minispiel
 signal zone_entered(name: String)
 
 const MW := 88
@@ -208,10 +209,18 @@ func _place_entities() -> void:
 				taken.append(Vector2(x, y))
 		return out
 	var gi := 0
-	var specs := [[23, 42, 6, 1, "eisen", "A"], [23, 42, 6, 2, "gem", "A"], [54, 72, 6, 3, "silber", "B"], [54, 72, 6, 4, "gem", "B"]]
+	var specs := [[23, 42, 6, 1, "eisen", "A"], [23, 42, 6, 2, "gem", "A"], [54, 72, 6, 3, "silber", "B"], [54, 72, 6, 4, "gem", "B"],
+		[2, 20, 4, 7, "fichte", "V"], [23, 40, 5, 8, "eiche", "A"], [43, 50, 3, 9, "glut", "A"]]
 	for sp in specs:
 		for p in pick.call(sp[0], sp[1], sp[2], sp[3], 3.0):
 			var n := {"pos": p + Vector2(0.5, 0.5), "kind": sp[4], "zone": sp[5], "cool": 0.0, "prog": 0.0}
+			if Data.WOODS.has(n.kind):
+				n.wood = n.kind
+				n.kind = "tree"
+				n.sprite = _sprite("tree_" + n.wood, n.pos, 120.0 if n.wood != "fichte" else 110.0, 52.0)
+				n.col = Color.WHITE
+				nodes.append(n)
+				continue
 			if n.kind == "gem":
 				var types: Array = ["rubin", "topas", "smaragd"] if n.zone == "A" else ["saphir", "opal", "smaragd"]
 				n.gt = types[gi % 3]
@@ -437,8 +446,8 @@ func _update(dt: float) -> void:
 			_tink_t = 0.22
 			Sfx.play("tink", 0.9 + near.prog * 0.4, -6.0)
 			_burst(near.pos * TS + Vector2(0, -20), near.col, 6, 120.0, 300.0)
-		if near.prog >= 0.9:
-			_collect(near)
+		if near.prog >= 0.45:
+			_enter_node(near)
 	for r in roamers:
 		_update_roamer(r, dt)
 	for b in bosses:
@@ -560,6 +569,20 @@ func respawn_player() -> void:
 	player.trail.clear()
 	_cam.position = player.pos * TS
 	_cam.reset_smoothing()
+
+## Stehen geblieben an Vorkommen oder Baum: Minispiel öffnen. Danach ruht der Ort eine Weile.
+func _enter_node(n: Dictionary) -> void:
+	n.cool = 60.0
+	n.prog = 0.0
+	n.sprite.rotation = 0.0
+	_pointer_down = false
+	node_entered.emit(n)
+
+## Steinarten, die in einem Vorkommen stecken können.
+static func node_types(n: Dictionary) -> Array:
+	if n.kind == "gem":
+		return [n.gt]
+	return ["rubin", "topas", "smaragd"] if n.zone == "A" else ["saphir", "opal", "smaragd"]
 
 func _collect(n: Dictionary) -> void:
 	n.cool = 50.0

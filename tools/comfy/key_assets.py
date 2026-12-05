@@ -18,7 +18,7 @@ from scipy import ndimage
 
 SRC = "G:/Comfy-Desktop/ComfyUI-Shared/output"
 DST = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "sprites")
-MAX_SIDE = {"fish_": 320, "obj_backpack": 440, "obj_cloth": 200, "obj_boot": 260, "obj_barrel": 520, "obj_lock": 520, "obj_cauldron": 520, "ing_": 160, "obj_blade": 900, "obj_tablet": 900, "obj_anvil": 560, "obj_crucible": 420, "obj_bellows": 420, "obj_hammer": 320, "ore_": 192, "bld_": 384, "enemy_beetle": 384, "enemy_moth_queen": 384, "ui_parchment": 720, "ui_plaque": 512, "ui_seal": 256, "gem_": 512}
+MAX_SIDE = {"hero_finn_work": 360, "obj_pickaxe": 400, "obj_axe_": 360, "tree_": 640, "log_": 160, "fish_": 320, "obj_backpack": 440, "obj_cloth": 200, "obj_boot": 260, "obj_barrel": 520, "obj_lock": 520, "obj_cauldron": 520, "ing_": 160, "obj_blade": 900, "obj_tablet": 900, "obj_anvil": 560, "obj_crucible": 420, "obj_bellows": 420, "obj_hammer": 320, "ore_": 192, "bld_": 384, "enemy_beetle": 384, "enemy_moth_queen": 384, "ui_parchment": 720, "ui_plaque": 512, "ui_seal": 256, "gem_": 512}
 DEFAULT_SIDE = 288
 
 

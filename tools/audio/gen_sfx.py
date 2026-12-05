@@ -216,6 +216,7 @@ def main():
     save("music_battle", music, 0.5, fade_out=False)
     werkstatt()
     ruhig()
+    draussen()
     print("ok", sorted(os.listdir(OUT)))
 
 
@@ -350,6 +351,58 @@ def ruhig():
     tt = t_axis(0.9)
     shut = sine(120, tt) * np.exp(-tt * 18) + 0.6 * band_noise(len(tt), 400, 2500, False) * np.exp(-tt * 35)
     save("drawer_full", mix((shut, 0), (bell(note(88), 0.8), 0.06, 0.35), (bell(note(95), 0.7), 0.16, 0.25)), 0.7)
+
+
+def draussen():
+    """Erz abbauen und Bäume fällen."""
+    # Spitzhacke auf Stein: leicht (hell, klein) und schwer (tief, krachend)
+    tt = t_axis(0.35)
+    n = len(tt)
+    save("pick_light", 0.8 * band_noise(n, 2500, 8000, False) * np.exp(-tt * 70) + 0.5 * sine(2100, tt) * np.exp(-tt * 40), 0.6)
+    tt = t_axis(0.9)
+    n = len(tt)
+    heavy = band_noise(n, 80, 900, False) * np.exp(-tt * 9) + 0.7 * sine(70, tt) * np.exp(-tt * 12)
+    heavy += 0.5 * band_noise(n, 1500, 6000, False) * np.exp(-tt * 25)
+    for k in range(10):   # Geröll rieselt
+        o = int(SR * (0.08 + rng.random() * 0.6))
+        tb = t_axis(0.03)
+        heavy[o:o + len(tb)] += 0.25 * band_noise(len(tb), 1500, 5000, False) * env(len(tb), 0.001, 0.01)
+    save("pick_heavy", heavy, 0.85)
+    # Edelstein bekommt einen Sprung / zerspringt / springt heraus
+    tt = t_axis(0.25)
+    save("gem_crack", band_noise(len(tt), 3000, 10000, False) * np.exp(-tt * 50) + 0.4 * sine(3300, tt) * np.exp(-tt * 30), 0.6)
+    tt = t_axis(1.1)
+    n = len(tt)
+    sh = 0.6 * band_noise(n, 2500, 11000, False) * np.exp(-tt * 8)
+    for k in range(22):
+        o = int(SR * (rng.random() ** 2 * 0.7))
+        f0 = rng.uniform(2500, 6500)
+        tb = t_axis(0.12)
+        sh[o:o + len(tb)] += rng.uniform(0.2, 0.6) * sine(f0, tb) * np.exp(-tb * rng.uniform(30, 60))
+    save("gem_shatter", sh, 0.75)
+    save("gem_pop", mix((sine(500 + 900 * np.exp(-t_axis(0.25) * 25), t_axis(0.25)) * np.exp(-t_axis(0.25) * 16), 0),
+                        (bell(note(93), 0.6), 0.03, 0.5), (bell(note(100), 0.5), 0.09, 0.3)), 0.7)
+    # Axt ins Holz: dumpfes "Tock" mit Holzresonanz
+    tt = t_axis(0.3)
+    n = len(tt)
+    chop = 0.7 * sine(230 + 120 * np.exp(-tt * 40), tt) * np.exp(-tt * 22) + 0.5 * sine(470, tt) * np.exp(-tt * 30)
+    chop += 0.8 * band_noise(n, 900, 4500, False) * np.exp(-tt * 55)
+    save("chop", chop, 0.8)
+    # Axt prallt ab (zu hartes Holz)
+    tt = t_axis(0.6)
+    save("clank", bell(1250, 0.6, 0.35, ((1, 1), (2.76, 0.6), (5.4, 0.3))) + 0.6 * band_noise(len(tt), 2000, 8000, False) * np.exp(-tt * 40), 0.6)
+    # Baum knarrt und fällt
+    tt = t_axis(1.4)
+    n = len(tt)
+    f = 90 + 40 * np.sin(2 * np.pi * 1.3 * tt) + 30 * tt
+    creak = np.sin(2 * np.pi * np.cumsum(f) / SR) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * f * tt * 0.0 + 2 * np.pi * 23 * tt))) 
+    creak = creak * band_noise(n, 200, 1500, False) * 0.8 + 0.4 * creak
+    save("creak", creak * np.minimum(1, tt / 0.3) * np.exp(-tt * 1.2), 0.6)
+    tt = t_axis(1.6)
+    n = len(tt)
+    fall = 0.9 * sine(55, tt) * np.exp(-tt * 5) + band_noise(n, 60, 600, False) * np.exp(-tt * 4)
+    fall += 0.5 * band_noise(n, 2000, 7000, False) * np.exp(-tt * 3) * np.minimum(1, tt / 0.05)   # Blätter rauschen
+    save("tree_fall", fall, 0.9)
 
 
 if __name__ == "__main__":

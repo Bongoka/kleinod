@@ -532,12 +532,21 @@ func _note_disc(p: Vector2, z: int, f: Font, r: float) -> void:
 # ------------------------------------------------------------------ Ergebnis: echte Waffe schmieden
 const METAL_OF := ["", "eisen", "silber", "mond"]
 const METAL_COST := [0, 0, 2, 3]
+var _fire_wood := ""
 
 func _result_extra(box: VBoxContainer) -> void:
 	var metal: String = METAL_OF[tier]
 	var cost: int = METAL_COST[tier]
 	var q := Game.forge_quality(last_score)
+	# Holz im Schmiedefeuer: besseres Holz brennt heißer und hebt die Güte (verbraucht 1 Stück)
+	_fire_wood = Game.best_wood()
+	if _fire_wood != "":
+		q = minf(1.0, q + float(Data.WOODS[_fire_wood].fire))
 	var head := "Daraus eine Waffe schmieden (%s, Güte %d%%)" % [Data.METALS[metal].name, roundi(q * 100.0)]
+	if _fire_wood != "":
+		head += " · Feuer: %s +%d%%" % [Data.WOODS[_fire_wood].name, roundi(float(Data.WOODS[_fire_wood].fire) * 100.0)]
+	else:
+		head += " · ohne Holz im Feuer (Holz gibt mehr Güte)"
 	if cost > 0:
 		head += " · kostet %d %s, du hast %d" % [cost, Data.METALS[metal].name, int(Game.s.mats[metal])]
 	box.add_child(UI.label(head, 15, INK, true))
@@ -562,6 +571,8 @@ func _forge_for(hero_id: String, metal: String, cost: int, q: float, grid: GridC
 	if _forged:
 		return
 	_forged = true
+	if _fire_wood != "" and int(Game.s.mats.get(_fire_wood, 0)) > 0:
+		Game.s.mats[_fire_wood] = int(Game.s.mats[_fire_wood]) - 1
 	Game.forge_weapon(hero_id, metal, cost, q)
 	for b in grid.get_children():
 		(b as Button).disabled = true
