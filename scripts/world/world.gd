@@ -673,8 +673,9 @@ func _update_foreground() -> void:
 		it.node.position = center + (sp - vs / 2.0) / zoom
 		it.node.scale = it.sc / zoom
 
+## In der Welt läuft nur die Anführerin; die Gefährten stehen als Figuren im Dorf (npcs.gd).
 func _make_party() -> void:
-	for id in PARTY_ORDER:
+	for id in PARTY_ORDER.slice(0, 1):
 		var def := Data.hero_def(id)
 		var s := _sprite(def.tex, player.pos, 58.0 if id != "baer" else 64.0, 34.0)
 		_party_sprites.append(s)

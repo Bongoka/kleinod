@@ -6,10 +6,14 @@ extends Node2D
 ## Wird von main.gd als Kind der Welt angelegt (Koordinaten = Welt-Pixel).
 
 ## Wunschplatz jeder Figur (in Kacheln). Ist er belegt, sucht sie sich den nächsten freien Fleck.
+## Jede Figur aus DialogCast (außer der Spielerin) steht genau einmal in der Welt.
 const SPOTS := {
 	"fuchs": Vector2(21.8, 16.7),    # vor der Schleiferei
 	"kroete": Vector2(15.9, 25.7),   # am Teich
 	"hahn": Vector2(22.6, 19.0),     # am Osttor zum Wald
+	"baer": Vector2(5.6, 15.0),      # bei der Schmiede
+	"eule": Vector2(10.2, 14.4),     # vor dem Heim
+	"rabe": Vector2(22.0, 23.6),     # an der Kräuterhütte
 }
 const TALK_R := 1.6       # so nah muss man ran (Kacheln)
 const CLICK_R := 4.0      # Anklicken geht aus etwas größerer Entfernung
@@ -29,8 +33,10 @@ var _t := 0.0
 func _ready() -> void:
 	world = get_parent() as World
 	z_index = 12
-	for id in SPOTS:
-		_spawn(id, _free_spot(SPOTS[id]))
+	for id in DialogCast.CAST:
+		if id == DialogCast.PLAYER:
+			continue
+		_spawn(id, _free_spot(SPOTS.get(id, Vector2(12.0, 17.0))))
 
 func _spawn(id: String, p: Vector2) -> void:
 	var holder := Node2D.new()

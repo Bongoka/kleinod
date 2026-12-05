@@ -21,7 +21,12 @@ func _ready() -> void:
 	for n in npcs.npcs:
 		print("NPC ", n.id, " bei ", n.pos)
 	await _shot("village_overview")
-	for id in ["fuchs", "kroete", "hahn"]:
+	var seen := {}
+	for n in npcs.npcs:
+		assert(not seen.has(n.id), "Figur doppelt: " + n.id)
+		seen[n.id] = true
+	print("Figuren: ", seen.keys(), " Laufgruppe: ", main.world._party_sprites.size())
+	for id in ["fuchs", "kroete", "hahn", "eule", "baer", "rabe"]:
 		await _talk(id, id == "fuchs")
 	# zweites Mal: Plauderei statt Begrüßung
 	await _talk("kroete", false)
