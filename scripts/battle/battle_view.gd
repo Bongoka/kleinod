@@ -10,9 +10,11 @@ signal ended(result: String)
 const ARENA_TOP := 64.0
 const ARENA_BOTTOM := 586.0
 const UNIT_H := {"wasp": 40.0, "spitter": 38.0, "beetle": 104.0, "moth": 118.0, "mothling": 34.0}
+const ZOOM := 1.45                 # näher ran: Ausschnitt der Arena, Kamera folgt dem Kampf
 const FLASH_SHADER := preload("res://shaders/flash.gdshader")
 
 var b: BattleEngine
+var _focus := Vector2(320, 180)
 var sel := 0
 var paused := false
 var drag = null
@@ -44,6 +46,7 @@ func setup(enc: Dictionary) -> void:
 	for d in Data.HERO_DEFS:
 		party.append({"def": d, "stats": Game.stats_for(d)})
 	b = BattleEngine.new(enc, party)
+	_focus = _fight_center()
 	match enc.id:
 		"roamB":
 			_bg_tex = load("res://assets/tex/cave.png")
@@ -65,6 +68,7 @@ func _ready() -> void:
 	_arena.position = Vector2(0, ARENA_TOP)
 	_arena.size = Vector2(1280, ARENA_BOTTOM - ARENA_TOP)
 	_arena.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_arena.clip_contents = true
 	_arena.draw.connect(_draw_arena)
 	_arena.gui_input.connect(_arena_input)
 	_arena.mouse_exited.connect(_on_arena_exit)
@@ -163,11 +167,31 @@ func _layout_arena() -> void:
 	_units.scale = Vector2(sc, sc)
 
 func _scale() -> float:
-	return minf(_arena.size.x / BattleEngine.AW, _arena.size.y / BattleEngine.AH)
+	return minf(_arena.size.x / BattleEngine.AW, _arena.size.y / BattleEngine.AH) * ZOOM
 
+## Kamera: zeigt einen Ausschnitt um den Kampf-Schwerpunkt, nie über den Arenarand hinaus.
 func _origin() -> Vector2:
 	var sc := _scale()
-	return Vector2((_arena.size.x - BattleEngine.AW * sc) / 2.0, (_arena.size.y - BattleEngine.AH * sc) / 2.0)
+	var full := Vector2(BattleEngine.AW, BattleEngine.AH) * sc
+	var o := _arena.size / 2.0 - _focus * sc
+	for k in 2:
+		if full[k] <= _arena.size[k]:
+			o[k] = (_arena.size[k] - full[k]) / 2.0
+		else:
+			o[k] = clampf(o[k], _arena.size[k] - full[k], 0.0)
+	return o
+
+## Schwerpunkt aller lebenden Einheiten (Helden zählen doppelt, damit die eigene Gruppe im Bild bleibt).
+func _fight_center() -> Vector2:
+	var sum := Vector2.ZERO
+	var w := 0.0
+	for u in b.heroes + b.enemies:
+		if u.dead:
+			continue
+		var k := 2.0 if u.team == "h" else 1.0
+		sum += u.pos * k
+		w += k
+	return sum / w if w > 0.0 else Vector2(BattleEngine.AW, BattleEngine.AH) / 2.0
 
 func _to_arena(p: Vector2) -> Vector2:
 	return (p - _origin()) / _scale()
@@ -401,6 +425,8 @@ func _process(dt: float) -> void:
 	rings = rings.filter(func(x): return x.age < 0.45)
 	shots = shots.filter(func(x): return x.age < x.dur)
 	_arena.position = Vector2(0, ARENA_TOP) + _shake.update(rdt)
+	_focus = _focus.lerp(_fight_center(), 1.0 - exp(-rdt * 2.5))
+	_layout_arena()
 	for h in b.heroes:
 		var c: Dictionary = _cards[h.i]
 		var frac := h.hp / h.max_hp

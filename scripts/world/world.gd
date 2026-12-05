@@ -78,7 +78,7 @@ func _ready() -> void:
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
 	_cam = Camera2D.new()
-	_cam.zoom = Vector2(1.2, 1.2)
+	_cam.zoom = Vector2(1.7, 1.7)
 	_cam.limit_left = 0
 	_cam.limit_right = int(MW * TS)
 	_cam.limit_top = int((BAND0 - 2) * TS)
