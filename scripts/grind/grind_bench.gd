@@ -943,6 +943,7 @@ func _stamp_rarity(gem: Dictionary) -> void:
 		Sfx.play("perfect", 0.9, 0.0, 0.0)
 		_burst(Vector2.ZERO, Color(1, 0.9, 0.6), 60, 700.0)
 		Juice.hitstop(get_tree(), 0.08)
+		_show_showpiece(col)
 	elif rr >= 2:
 		Sfx.play("good", 1.1)
 	await _wait(0.35)
@@ -955,6 +956,56 @@ func _stamp_rarity(gem: Dictionary) -> void:
 	add_child(stat)
 	_fade_in(stat)
 	await _wait(0.3)
+
+## Prunkstück: Bei Episch und Legendär wird aus dem geschliffenen Stein das gezeichnete Schmuckbild
+## der Zielform, eingefärbt in der Farbe der Steinart. Gedreht und gestreckt, bis es die Form genau deckt.
+func _show_showpiece(rar_col: Color) -> void:
+	var key: String = stone.get("shape", "")
+	var tex := Data.tex("gem_" + key)
+	if tex == null:
+		return
+	var fit: Dictionary = ev.fit
+	# Zielform, wie sie gerade auf dem Bildschirm steht (aufrecht, siehe _evaluate_show)
+	var vs := GemEval.vertices(shape.facets, 0.0, float(fit.s))
+	var lo := Vector2(1e9, 1e9)
+	var hi := Vector2(-1e9, -1e9)
+	for p in vs:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var want := (hi - lo) * us * 1.03
+	var art := Vector2(tex.get_size())
+	var rotate := (art.x > art.y) != (want.x > want.y) and absf(log(art.x / art.y)) > 0.12
+	var col: Color = Data.GEM_TYPES[stone.type].color
+	var holder := Node2D.new()
+	holder.position = _to_view(fit.center) + (lo + hi) * 0.5 * us
+	_rig.add_child(holder)
+	for glow in [false, true]:
+		var sp := Sprite2D.new()
+		sp.texture = tex
+		if rotate:
+			sp.rotation = PI / 2.0
+			sp.scale = Vector2(want.y / art.x, want.x / art.y)
+		else:
+			sp.scale = want / art
+		if glow:
+			# leuchtende Kopie obendrauf: macht es glänzend
+			var m := CanvasItemMaterial.new()
+			m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			sp.material = m
+			sp.modulate = Color(col.lightened(0.4), 0.0)
+		else:
+			sp.modulate = Color(col.lightened(0.25), 0.0)
+		holder.add_child(sp)
+		var tw := sp.create_tween()
+		tw.tween_property(sp, "modulate:a", 0.35 if glow else 1.0, 0.5)
+		if glow:
+			tw.tween_property(sp, "modulate:a", 0.15, 1.2).set_trans(Tween.TRANS_SINE)
+	holder.scale = Vector2(0.85, 0.85)
+	holder.create_tween().tween_property(holder, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_gem.create_tween().tween_property(_gem, "modulate:a", 0.0, 0.5)
+	_burst(holder.position, Color(1, 1, 1), 50, 500.0)
+	_burst(holder.position, rar_col.lightened(0.3), 40, 380.0)
+	Sfx.play("reveal", 1.3, -4.0, 0.0)
 
 ## Wachssiegel in der Farbe der Seltenheit (Bild, sonst gezeichnet).
 func _make_seal(col: Color) -> Control:

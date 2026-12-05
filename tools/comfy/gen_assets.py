@@ -32,6 +32,12 @@ STYLE_PROP = (
     "Isolated on a perfectly plain flat pure white background, no shadow, no ground, no scenery, no text."
 )
 
+STYLE_GEM = ("Hand-drawn children's storybook illustration in the same style as soft watercolor game art: crisp confident dark ink outlines around "
+             "the silhouette and every facet, facets shaded in soft watercolor whites, pale silvery greys and light cool greys only, completely colorless, "
+             "glossy premium jewel with bright white highlights, a few small four-pointed star sparkles, gentle paper texture. "
+             "Seen exactly straight from above, perfectly centered and symmetric, the outline clearly shows the cut shape, filling most of the frame. "
+             "Isolated on a perfectly plain flat pure white background, no shadow, no surface, no text.")
+
 STYLE_BG = ("Soft painterly watercolor illustration in a children's book style, gentle paper texture, warm cozy atmosphere, "
             "no characters, no text.")
 STYLE_TEX = ("Seamless tileable top-down texture, flat even lighting, soft watercolor painting on paper, "
@@ -72,6 +78,12 @@ ASSETS = {
     "ui_plaque": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly straight from the front, flat"),
                   "A single plain wide rectangular dark walnut wood board sign with slightly rounded corners and two tiny brass nails at the ends, "
                   "no carving, nothing written on it, filling the width of the frame.", 5103, (1024, 512)),
+    # Prunkstücke: farblose Kristalle pro Zielform (im Spiel eingefärbt und additiv eingeblendet)
+**{"gem_" + k: (STYLE_GEM, "A single " + v + " gemstone.", 6200 + i) for i, (k, v) in enumerate([
+        ("quadrat", "square step-cut"), ("dreieck", "equilateral triangle trillion-cut"), ("sechseck", "regular hexagon-cut"),
+        ("achteck", "regular octagon-cut"), ("rechteck", "rectangular 3 to 2 step-cut"), ("raute", "rhombus lozenge-cut with 60 and 120 degree corners"),
+        ("smaragd", "emerald-cut, rectangular 3 to 2 with small cut corners,"), ("zehneck", "regular ten-sided decagon-cut"),
+        ("langsechseck", "elongated hexagon-cut")])},
     # Hintergründe / Texturen (ohne Freistellen)
     "bg_workshop": (STYLE_BG, "Interior of a cozy gem cutter's workshop at evening, a sturdy wooden workbench in the lower foreground, warm candle and lantern light, "
                     "shelves with glass jars of colorful raw gemstones, hanging tools, soft dark vignette edges, the center of the picture calm and uncluttered.", 4101, (1472, 832)),
