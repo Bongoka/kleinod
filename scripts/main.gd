@@ -2,6 +2,7 @@ extends Node
 ## Hauptszene: verbindet Welt, HUD und alle Fenster (Schleiferei, Heim, Kampf, Dialoge).
 
 var world: World
+var npcs: NpcLayer
 var _layer: Control          # hier liegen Fenster/Minispiele über der Welt
 var _mats: Label
 var _hint: Label
@@ -18,6 +19,8 @@ func _ready() -> void:
 	world.fight_requested.connect(_on_roamer_fight)
 	world.boss_approached.connect(_briefing)
 	world.toast.connect(toast)
+	npcs = NpcLayer.new()      # Dorfbewohner mit Dialogen (scripts/dialog/)
+	world.add_child(npcs)
 
 	var hud_layer := CanvasLayer.new()
 	hud_layer.layer = 1
