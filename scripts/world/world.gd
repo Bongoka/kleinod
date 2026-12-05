@@ -485,9 +485,9 @@ func _move_player(dt: float) -> void:
 			_step_t = 0.28
 			Sfx.play("step", 1.0, -10.0, 0.15)
 	var trail: Array = player.trail
-	if trail.is_empty() or trail[0].distance_to(p) > 0.3:
+	if trail.is_empty() or trail[0].distance_to(p) > 0.04:
 		trail.push_front(p)
-		if trail.size() > 16:
+		if trail.size() > 160:
 			trail.pop_back()
 
 func _update_roamer(r: Dictionary, dt: float) -> void:
@@ -598,12 +598,35 @@ func _burst(p: Vector2, col: Color, amount: int, speed: float, gravity: float) -
 	cp.finished.connect(cp.queue_free)
 
 # ------------------------------------------------------------- Darstellung
-func _sync_sprites(dt: float) -> void:
+## Punkt auf dem Pfad hinter dem Spieler, genau dist Kacheln entfernt (stufenlos interpoliert).
+func _trail_point(dist: float) -> Vector2:
 	var trail: Array = player.trail
+	var prev: Vector2 = player.pos
+	var left := dist
+	for q in trail:
+		var seg := prev.distance_to(q)
+		if seg >= left and seg > 0.0:
+			return prev.lerp(q, left / seg)
+		left -= seg
+		prev = q
+	return prev
+
+var _follow_pos: Array = []
+
+func _sync_sprites(dt: float) -> void:
+	if _follow_pos.size() != _party_sprites.size():
+		_follow_pos.clear()
+		for i in _party_sprites.size():
+			_follow_pos.append(player.pos)
 	for i in _party_sprites.size():
 		var pt: Vector2 = player.pos
-		if i > 0 and not trail.is_empty():
-			pt = trail[mini(trail.size() - 1, i * 3)]
+		if i > 0:
+			# Fester Abstand entlang des Weges, dazu leichtes Nachgleiten gegen Restzittern.
+			var target := _trail_point(i * 0.85)
+			pt = _follow_pos[i].lerp(target, 1.0 - exp(-dt * 18.0))
+			if pt.distance_to(target) > 3.0:
+				pt = target
+		_follow_pos[i] = pt
 		var s: Sprite2D = _party_sprites[i]
 		var ph: float = player.t * 11.0 + i * 1.3
 		var hop := absf(sin(ph)) if player.moving else 0.0
