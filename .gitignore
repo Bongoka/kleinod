@@ -11,3 +11,4 @@
 # Lokale Werkzeug-Umgebung (comfy-mcp, comfy-cli)
 .venv-tools/
 .mcp-tools/
+build/
