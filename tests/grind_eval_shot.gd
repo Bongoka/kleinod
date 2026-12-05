@@ -43,10 +43,13 @@ func _ready() -> void:
 		var mx := GemEval.max_fit(bench.rough, shape)
 		var k := 0.93 - idx * 0.04
 		# Facetten direkt schneiden (simuliert eine ruhige Hand mit kleinen Fehlern)
-		for f in shape.facets:
+		for fi in shape.facets.size():
+			var f: Array = shape.facets[fi]
 			var phi: float = f[0] + mx.rot + rng.randfn(0.0, 0.8 + idx)
 			var nrm := Vector2.from_angle(deg_to_rad(phi))
 			var h: float = (mx.s * k * f[1] + (mx.t * k).dot(nrm)) * (1.0 + rng.randfn(0.0, 0.012 * (idx + 1)))
+			if idx == 1 and fi == 0:
+				h = Data.max_proj(bench.r, fposmod(phi, 360.0)) - 4.0   # nur angeschliffen: rohe Stellen bleiben
 			bench.alpha = 90.0 - phi
 			Data.apply_cut(bench.r, bench.mask, fposmod(phi, 360.0), h)
 			bench._cut_any = true
@@ -63,7 +66,7 @@ func _ready() -> void:
 		_shot("%d_e_total" % idx)
 		await get_tree().create_timer(5.0).timeout
 		_shot("%d_f_result" % idx)
-		print("EVAL ", shape.name, " form=", bench.ev.shape, " size=", bench.ev.size, " total=", bench.ev.total, " rarity=", Data.RARITIES[bench.ev.rarity].name)
+		print("EVAL ", shape.name, " form=", bench.ev.shape, " size=", bench.ev.size, " total=", bench.ev.total, " rarity=", Data.RARITIES[bench.ev.rarity].name, " crust=", bench.ev.crust, " abzug=", bench.ev.crust_penalty)
 		bench.queue_free()
 		await get_tree().process_frame
 	print("GEMS ", Game.s.gems.size(), " STONES ", Game.s.stones.size())

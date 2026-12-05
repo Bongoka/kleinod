@@ -31,10 +31,10 @@ func _run(label: String, rough: Array, shape: Dictionary, mx: Dictionary, scale_
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	for grade in [1, 2, 3]:
-		for n in 2:
-			var g := Data.gen_rough(grade, 1000 + grade * 31 + n * 7)
-			var shape: Dictionary = Data.SHAPES[g.shape]
+	for key in Data.SHAPES:
+		for n in 1:
+			var g := Data.gen_rough(2, 1000 + key.length() * 31 + n * 7)
+			var shape: Dictionary = Data.SHAPES[key]
 			var t0 := Time.get_ticks_msec()
 			var mx := GemEval.max_fit(g.R, shape)
 			print("%s  Rohstein %d: max s=%.1f rot=%.1f t=%s  (%d ms)" % [shape.name, n, mx.s, mx.rot, mx.t, Time.get_ticks_msec() - t0])

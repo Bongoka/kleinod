@@ -599,6 +599,14 @@ func _draw_front() -> void:
 			idx.append_array(PackedInt32Array([b, b + 1, b + 2, b, b + 2, b + 3]))
 		if not idx.is_empty():
 			RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), idx, pts, cols)
+		# Rohe, ungeschliffene Stellen: dicke dunkle Linie auf dem Umriss.
+		for i in upto:
+			if int(mask[i]) != 0:
+				continue
+			var q0 := _to_view(Vector2.from_angle(deg_to_rad(i)) * float(r[i]))
+			var q1 := _to_view(Vector2.from_angle(deg_to_rad(i + 1)) * float(r[(i + 1) % 360]))
+			c.draw_line(q0, q1, Color(0.16, 0.1, 0.06, 0.9 * _ov_a), 7.0, true)
+			c.draw_line(q0, q1, Color(0.55, 0.45, 0.35, 0.9 * _ov_a), 3.0, true)
 		# Die perfekte Form, bestmöglich daraufgelegt.
 		var vs := GemEval.vertices(shape.facets, fit.rot, fit.s)
 		var n := vs.size()
@@ -702,6 +710,7 @@ func _finish() -> void:
 			stones.remove_at(i)
 	Game.s.gems.append(gem)
 	Game.s.crafts += 1
+	Game.refill_stones()   # sofort ein neuer, zufälliger Rohstein derselben Schwierigkeit
 	Game.save()
 	_evaluate_show(gem)
 
@@ -753,7 +762,8 @@ func _evaluate_show(gem: Dictionary) -> void:
 	_ov_p = 0.0
 	var ow := create_tween()
 	ow.tween_property(self, "_ov_p", 1.0, 1.4 / _spd).set_trans(Tween.TRANS_SINE)
-	var form_num := _score_line("Form", "")
+	var pen := roundi(float(ev.crust_penalty) * 100.0)
+	var form_num := _score_line("Form", ("−%d rohe Stellen" % pen) if pen > 0 else "", Color("#9c2a22"))
 	await ow.finished
 	await _count_to(form_num, ev.shape, 1.2)
 	await _wait(1.8)
@@ -793,7 +803,7 @@ func _ink_rule() -> Control:
 	return c
 
 ## Eine Zeile auf dem Gutachten: Name links, Zahl rechts, darunter klein ein Zusatz.
-func _score_line(name: String, sub: String) -> Label:
+func _score_line(name: String, sub: String, sub_col: Color = INK_SOFT) -> Label:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var nl := ink_label(name, 26, INK, true)
@@ -807,7 +817,7 @@ func _score_line(name: String, sub: String) -> Label:
 	_slip_box.add_child(row)
 	_fade_in(row)
 	if sub != "":
-		var sl := ink_label(sub, 16, INK_SOFT, false, true)
+		var sl := ink_label(sub, 16, sub_col, false, true)
 		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_slip_box.add_child(sl)
 		_fade_in(sl)

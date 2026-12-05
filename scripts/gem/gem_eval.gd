@@ -11,6 +11,8 @@ class_name GemEval
 
 ## So viel mittlere Abweichung (relativ zum Innenradius) bringt die Formwertung auf 0.
 const SHAPE_TOL := 0.10
+## Abzug für rohe Stellen: Anteil ungeschliffener Umriss × CRUST_K (relativ zur Formwertung).
+const CRUST_K := 2.0
 ## Karat pro Flächeneinheit (nur zur Anzeige).
 const CT_PER_AREA := 1.0 / 2400.0
 
@@ -276,9 +278,11 @@ static func evaluate(r, rough, mask, shape: Dictionary) -> Dictionary:
 			if int(mask[i]) == 0:
 				n += 1
 		crust = n / 360.0
-	# Rohe Kruste ist nicht geschliffen: sie zählt nicht als getroffene Form.
-	shape_score *= 1.0 - 0.6 * crust
+	# Rohe, ungeschliffene Stellen kosten Formpunkte: je Prozent Kruste zwei Prozent der Formwertung.
+	var shape_raw := shape_score
+	shape_score *= maxf(0.0, 1.0 - CRUST_K * crust)
 	var total := pow(shape_score, 0.6) * pow(size_ratio, 0.4)
-	return {"fit": fit, "max": mx, "shape": shape_score, "size": size_ratio, "crust": crust,
+	return {"fit": fit, "max": mx, "shape": shape_score, "shape_raw": shape_raw,
+		"crust_penalty": shape_raw - shape_score, "size": size_ratio, "crust": crust,
 		"total": total, "ct": fit.area * CT_PER_AREA, "ct_max": mx.area * CT_PER_AREA,
 		"rarity": Data.rarity_of(total)}

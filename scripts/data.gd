@@ -11,24 +11,37 @@ const GEM_TYPES := {
 	"opal":    {"name": "Opal",    "color": Color("#7fcfc4"), "stat": "ward",  "label": "Reinheit (gegen Gift)", "k": 25.0},
 }
 
-## Schwierigkeit eines Rohsteins (grade 1..3) und die Zielform, die daraus geschliffen werden soll.
+## Schwierigkeit eines Rohsteins (grade 1..3). Pro Schwierigkeit gibt es mehrere Zielformen,
+## jeder neue Rohstein bekommt zufällig eine davon.
 const TIERS := ["", "Leicht", "Mittel", "Schwer"]
-const TIER_SHAPE := ["", "quadrat", "achteck", "smaragd"]
+const TIER_SHAPES := [[], ["quadrat", "dreieck", "sechseck"], ["achteck", "rechteck", "raute"], ["smaragd", "zehneck", "langsechseck"]]
 ## Wie schnell die Scheibe in den Stein frisst (härtere Aufträge = weniger Spielraum).
 const TIER_SPEED := [1.0, 0.85, 1.0, 1.2]
 
-## Zielformen als Facetten [Richtung in Grad, Abstand von der Mitte]. sym = Drehsymmetrie in Grad.
-const SHAPES := {
-	"quadrat": {"name": "Quadrat", "desc": "Vier gleich lange Seiten, rechte Winkel.",
-		"sym": 90.0, "facets": [[0, 1.0], [90, 1.0], [180, 1.0], [270, 1.0]]},
-	"achteck": {"name": "Achteck", "desc": "Acht gleich lange Seiten, alle Winkel gleich.",
-		"sym": 45.0, "facets": [[0, 1.0], [45, 1.0], [90, 1.0], [135, 1.0], [180, 1.0], [225, 1.0], [270, 1.0], [315, 1.0]]},
-	"smaragd": {"name": "Smaragdschliff", "desc": "Rechteck im Verhältnis 3 : 2 mit vier schmalen, abgeschrägten Ecken.",
-		"sym": 180.0, "facets": [[0, 1.5], [45, 1.5], [90, 1.0], [135, 1.5], [180, 1.5], [225, 1.5], [270, 1.0], [315, 1.5]]},
+static func _regular(n: int, start: float = 0.0) -> Array:
+	var f := []
+	for k in n:
+		f.append([start + k * 360.0 / n, 1.0])
+	return f
+
+## Zielformen als Facetten [Richtung in Grad, Abstand von der Mitte], nach Richtung sortiert.
+## sym = Drehsymmetrie in Grad.
+var SHAPES := {
+	"quadrat": {"name": "Quadrat", "sym": 90.0, "facets": _regular(4)},
+	"dreieck": {"name": "Dreieck", "sym": 120.0, "facets": _regular(3, 90.0)},
+	"sechseck": {"name": "Sechseck", "sym": 60.0, "facets": _regular(6)},
+	"achteck": {"name": "Achteck", "sym": 45.0, "facets": _regular(8)},
+	"rechteck": {"name": "Rechteck", "sym": 180.0, "facets": [[0, 1.5], [90, 1.0], [180, 1.5], [270, 1.0]]},
+	"raute": {"name": "Raute", "sym": 180.0, "facets": [[30, 1.0], [150, 1.0], [210, 1.0], [330, 1.0]]},
+	"smaragd": {"name": "Smaragdschliff", "sym": 180.0,
+		"facets": [[0, 1.5], [45, 1.5], [90, 1.0], [135, 1.5], [180, 1.5], [225, 1.5], [270, 1.0], [315, 1.5]]},
+	"zehneck": {"name": "Zehneck", "sym": 36.0, "facets": _regular(10)},
+	"langsechseck": {"name": "Langes Sechseck", "sym": 180.0,
+		"facets": [[0, 1.7], [60, 1.0], [120, 1.0], [180, 1.7], [240, 1.0], [300, 1.0]]},
 }
 
 func shape_of(st: Dictionary) -> Dictionary:
-	return SHAPES[st.get("shape", TIER_SHAPE[clampi(int(st.grade), 1, 3)])]
+	return SHAPES.get(st.get("shape", ""), SHAPES[TIER_SHAPES[clampi(int(st.grade), 1, 3)][0]])
 
 ## Seltenheit aus der Gesamtwertung (0..1). Die Werte eines Steins hängen nur davon ab.
 const RARITIES := [
@@ -162,7 +175,8 @@ func gen_rough(grade: int, seed_value: int) -> Dictionary:
 			var x: float = ang_diff(i, d[0]) / d[1]
 			v -= d[2] * exp(-x * x)
 		r[i] = maxf(v, base * 0.62)
-	return {"R": r, "shape": TIER_SHAPE[clampi(grade, 1, 3)]}
+	var pool: Array = TIER_SHAPES[clampi(grade, 1, 3)]
+	return {"R": r, "shape": pool[rng.randi() % pool.size()]}
 
 func ang_diff(a: float, b: float) -> float:
 	return fposmod(a - b + 180.0, 360.0) - 180.0

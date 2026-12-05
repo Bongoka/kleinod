@@ -37,9 +37,18 @@ func new_game() -> void:
 
 ## Ein Rohstein pro Schwierigkeit zum Einstieg.
 func _starter_stones() -> void:
-	add_stone("rubin", 1)
-	add_stone("topas", 2)
-	add_stone("smaragd", 3)
+	refill_stones()
+
+## In der Schleiferei liegt immer mindestens ein Rohstein jeder Schwierigkeit.
+## Neue Steine sind zufällig: Art (Farbe), Größe, Form des Rohlings und Zielform.
+func refill_stones() -> void:
+	for grade in [1, 2, 3]:
+		var have := false
+		for st in s.stones:
+			if int(st.grade) == grade:
+				have = true
+		if not have:
+			add_stone(Data.GEM_TYPES.keys().pick_random(), grade)
 
 func _new_item(kind: String, type: String, metal: String, q: float) -> Dictionary:
 	var it := {"id": next_id(), "kind": kind, "type": type, "metal": metal, "q": q, "name": "", "socket": -1}
@@ -51,10 +60,10 @@ func next_id() -> int:
 	s.seq = id + 1
 	return id
 
-## Neuer Rohstein ins Inventar. Form ist aus der id reproduzierbar.
+## Neuer Rohstein ins Inventar. Größe, Form und Zielform sind jedes Mal zufällig.
 func add_stone(type: String, grade: int) -> Dictionary:
 	var id := next_id()
-	var g := Data.gen_rough(grade, id * 7919 + 13)
+	var g := Data.gen_rough(grade, randi())
 	var st := {"id": id, "type": type, "grade": grade, "shape": g.shape, "R": g.R}
 	s.stones.append(st)
 	changed.emit()
@@ -116,7 +125,7 @@ func load_game() -> bool:
 			st[k] = int(st[k])
 		# Alte Stände (vor den Zielformen): Form aus der Schwierigkeit ableiten.
 		if not st.has("shape"):
-			st.shape = Data.TIER_SHAPE[clampi(st.grade, 1, 3)]
+			st.shape = Data.TIER_SHAPES[clampi(st.grade, 1, 3)][0]
 	for g in s.gems:
 		for k in ["id", "grade"]:
 			g[k] = int(g[k])
@@ -129,9 +138,10 @@ func load_game() -> bool:
 	for h in s.equip:
 		s.equip[h].weapon = int(s.equip[h].weapon)
 		s.equip[h].armor = int(s.equip[h].armor)
-	# Ohne Steine kann man nicht schleifen: leere Stände bekommen die Start-Rohsteine.
-	if s.stones.is_empty() and s.gems.is_empty():
-		_starter_stones()
+	# Zum Üben liegt immer je ein Rohstein jeder Schwierigkeit bereit.
+	var n: int = s.stones.size()
+	refill_stones()
+	if s.stones.size() != n:
 		save()
 	return true
 
