@@ -26,7 +26,7 @@ func _backup_unreadable() -> void:
 func new_game() -> void:
 	s = {"v": VERSION, "stones": [], "gems": [], "items": [],
 		"mats": {"eisen": 0, "silber": 0, "mond": 0},
-		"equip": {}, "crafts": 0, "flags": {}, "seq": 1}
+		"equip": {}, "crafts": 0, "flags": {}, "seq": 1, "tier": 1}
 	# Grundausrüstung: einfache Eisen-Waffe und -Rüstung pro Held (die Schmiede kommt später).
 	for h in Data.HERO_DEFS:
 		var w := _new_item("weapon", h.weapon, "eisen", 0.6)
@@ -35,14 +35,31 @@ func new_game() -> void:
 	_starter_stones()
 	save()
 
-## Ein Rohstein pro Schwierigkeit zum Einstieg.
+## Zum Einstieg nur ein leichter Stein, und der erste Auftrag ist immer das Quadrat.
 func _starter_stones() -> void:
 	refill_stones()
+	for st in s.stones:
+		st.shape = "quadrat"
 
-## In der Schleiferei liegt immer mindestens ein Rohstein jeder Schwierigkeit.
+## Freigeschaltete Schwierigkeit (1 = Leicht ... 3 = Schwer). Es geht leicht los;
+## die nächste Stufe öffnet sich mit dem ersten Stein ab UNLOCK_RARITY auf der höchsten Stufe.
+const UNLOCK_RARITY := 2   # Selten
+
+func tier() -> int:
+	return clampi(int(s.get("tier", 1)), 1, 3)
+
+## Nach dem Schleifen aufrufen. Gibt die neu freigeschaltete Stufe zurück (0 = keine).
+func check_unlock(gem: Dictionary) -> int:
+	if int(gem.grade) == tier() and int(gem.rarity) >= UNLOCK_RARITY and tier() < 3:
+		s.tier = tier() + 1
+		refill_stones()
+		return tier()
+	return 0
+
+## In der Schleiferei liegt immer mindestens ein Rohstein jeder freigeschalteten Schwierigkeit.
 ## Neue Steine sind zufällig: Art (Farbe), Größe, Form des Rohlings und Zielform.
 func refill_stones() -> void:
-	for grade in [1, 2, 3]:
+	for grade in range(1, tier() + 1):
 		var have := false
 		for st in s.stones:
 			if int(st.grade) == grade:
@@ -118,6 +135,13 @@ func load_game() -> bool:
 	# JSON kennt nur float: ids und Zähler zurück in int wandeln.
 	s.seq = int(s.seq)
 	s.crafts = int(s.crafts)
+	# Alte Stände ohne Stufe: alles, was schon geschliffen wurde, bleibt freigeschaltet.
+	if not s.has("tier"):
+		var t := 1
+		for g in s.gems:
+			t = maxi(t, int(g.grade))
+		s.tier = t
+	s.tier = int(s.tier)
 	for k in s.mats:
 		s.mats[k] = int(s.mats[k])
 	for st in s.stones:
@@ -138,7 +162,7 @@ func load_game() -> bool:
 	for h in s.equip:
 		s.equip[h].weapon = int(s.equip[h].weapon)
 		s.equip[h].armor = int(s.equip[h].armor)
-	# Zum Üben liegt immer je ein Rohstein jeder Schwierigkeit bereit.
+	# Zum Üben liegt immer je ein Rohstein jeder freigeschalteten Schwierigkeit bereit.
 	var n: int = s.stones.size()
 	refill_stones()
 	if s.stones.size() != n:

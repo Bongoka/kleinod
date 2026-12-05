@@ -6,9 +6,17 @@ Ohne Namen werden alle Assets erzeugt. Ergebnis landet im ComfyUI-Output
 
 Feste Seeds stehen unten in ASSETS (reproduzierbar). Kein Prompt-Upsampler,
 damit der Stil ueber alle Assets gleich bleibt.
+
+Schaustuecke (gem_<form>_<farbe>) entstehen per Bild-zu-Bild aus Vorlagen mit dem exakten
+Umriss der Zielform. Reihenfolge:
+  1. Godot: tests/export_shapes.tscn  -> tools/comfy/gem_shapes.json (nur wenn Formen geaendert)
+  2. tools/comfy/gem_guides.py        -> tools/comfy/guides/guide_gem_*.png
+  3. dieses Skript mit den gem_-Namen (Staerke ueber KLEINOD_DENOISE, Standard 0.82)
 """
 import json
+import os
 import sys
+import uuid
 import time
 import urllib.request
 
@@ -32,11 +40,46 @@ STYLE_PROP = (
     "Isolated on a perfectly plain flat pure white background, no shadow, no ground, no scenery, no text."
 )
 
-STYLE_GEM = ("Hand-drawn children's storybook illustration in the same style as soft watercolor game art: crisp confident dark ink outlines around "
-             "the silhouette and every facet, facets shaded in soft watercolor whites, pale silvery greys and light cool greys only, completely colorless, "
-             "glossy premium jewel with bright white highlights, a few small four-pointed star sparkles, gentle paper texture. "
-             "Seen exactly straight from above, perfectly centered and symmetric, the outline clearly shows the cut shape, filling most of the frame. "
-             "Isolated on a perfectly plain flat pure white background, no shadow, no surface, no text.")
+# Schaustücke im Spiele-Icon-Stil: farbenfroh, stilisiert, magisch. Pro Form UND Farbe ein eigenes Bild,
+# damit die Farbverläufe im Stein echt sind (statt einen farblosen Kristall einzufärben).
+STYLE_JEWEL = (
+    "Stylized fantasy mobile RPG game item icon, polished hand-painted digital illustration with a magical, enchanted feel. "
+    "Construction of the jewel: one big flat central table facet that takes up about half of the stone, surrounded by a ring of "
+    "broad slanted bevel facets that follow the outline. The bevel ring is painted in the darkest, deepest, most saturated tone of the color, "
+    "each bevel facet with its own smooth gradient from dark to medium and faint glassy inner reflections and light streaks, like looking into deep colored glass. The central table is translucent and glows from within: "
+    "deep color at its border, brightening toward the middle, with a bright curved crescent swirl of luminous, almost white light inside it, "
+    "like magic light trapped in glass. Every facet edge is drawn as a thin crisp bright line in a very light tint of the color, "
+    "almost white, which makes the cut read clearly. A few tiny white speckle highlights and one or two small glossy white glints "
+    "on the upper left facets. Strong contrast between dark outer facets and the bright glowing core. "
+    "Clean smooth cel-shaded painting with soft gradients, bold saturated jewel colors, not photorealistic, no grain, no texture noise. "
+    "Seen exactly straight from above, looking down onto the table facet, perfectly centered and symmetric, "
+    "the outline clearly shows the cut shape with straight sides and sharp corners. The stone is small in the frame, about 65 percent of the image width, "
+    "with a generous empty white margin on all four sides, nothing touches the image border. "
+    "Isolated on a perfectly plain flat pure white background, no shadow, no surface, no metal setting, no sparkles around it, no text, no watermark."
+)
+JEWEL_SHAPES = [   # Umriss kommt exakt aus der Vorlage (gem_guides.py), hier nur Schliffart
+    ("quadrat", "square step-cut gemstone"),
+    ("dreieck", "triangular trillion-cut gemstone with sharp corners"),
+    ("sechseck", "hexagon-cut gemstone"),
+    ("achteck", "octagon-cut gemstone"),
+    ("rechteck", "rectangular step-cut gemstone"),
+    ("raute", "rhombus-shaped lozenge-cut gemstone with sharp corners"),
+    ("smaragd", "emerald-cut gemstone with cut-off corners and long parallel step facets"),
+    ("zehneck", "ten-sided decagon-cut gemstone"),
+    ("langsechseck", "elongated hexagon-cut gemstone with pointed ends"),
+]
+# Einzelne Bilder, deren Umriss beim ersten Seed nicht sauber war: (Seed-Zuschlag, Denoise)
+JEWEL_REROLL = {
+    "gem_sechseck_saphir": (500, 0.74), "gem_zehneck_topas": (500, 0.74), "gem_raute_topas": (500, 0.74),
+    "gem_dreieck_saphir": (500, 0.74), "gem_langsechseck_rubin": (500, 0.74), "gem_rechteck_topas": (500, 0.74),
+}
+JEWEL_COLORS = [
+    ("rubin", "Ruby red: bevels in deep wine red and crimson, the glowing core in bright cherry red with a pale pink light swirl."),
+    ("smaragd", "Emerald green: bevels in deep forest green, the glowing core in vivid emerald with a pale mint and lime light swirl."),
+    ("saphir", "Sapphire blue: bevels in deep indigo and royal blue, the glowing core in bright blue with a pale cyan light swirl."),
+    ("topas", "Golden topaz: bevels in deep amber and burnt orange, the glowing core in warm gold with a pale lemon-yellow light swirl."),
+    ("opal", "Turquoise opal: bevels in deep teal, the glowing core in bright aqua with a pale light swirl shimmering in soft pink, violet and gold."),
+]
 
 STYLE_BG = ("Soft painterly watercolor illustration in a children's book style, gentle paper texture, warm cozy atmosphere, "
             "no characters, no text.")
@@ -78,12 +121,9 @@ ASSETS = {
     "ui_plaque": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly straight from the front, flat"),
                   "A single plain wide rectangular dark walnut wood board sign with slightly rounded corners and two tiny brass nails at the ends, "
                   "no carving, nothing written on it, filling the width of the frame.", 5103, (1024, 512)),
-    # Prunkstücke: farblose Kristalle pro Zielform (im Spiel eingefärbt und additiv eingeblendet)
-**{"gem_" + k: (STYLE_GEM, "A single " + v + " gemstone.", 6200 + i) for i, (k, v) in enumerate([
-        ("quadrat", "square step-cut"), ("dreieck", "equilateral triangle trillion-cut"), ("sechseck", "regular hexagon-cut"),
-        ("achteck", "regular octagon-cut"), ("rechteck", "rectangular 3 to 2 step-cut"), ("raute", "rhombus lozenge-cut with 60 and 120 degree corners"),
-        ("smaragd", "emerald-cut, rectangular 3 to 2 with small cut corners,"), ("zehneck", "regular ten-sided decagon-cut"),
-        ("langsechseck", "elongated hexagon-cut")])},
+    # Schaustücke: gem_<form>_<farbe>, Seed 7000 + 10*Form + Farbe (+ Nachbesserung aus JEWEL_REROLL)
+**{"gem_%s_%s" % (sk, ck): (STYLE_JEWEL, "A single %s. %s" % (sd, cd), 7000 + 10 * si + ci)
+   for si, (sk, sd) in enumerate(JEWEL_SHAPES) for ci, (ck, cd) in enumerate(JEWEL_COLORS)},
     # Hintergründe / Texturen (ohne Freistellen)
     "bg_workshop": (STYLE_BG, "Interior of a cozy gem cutter's workshop at evening, a sturdy wooden workbench in the lower foreground, warm candle and lantern light, "
                     "shelves with glass jars of colorful raw gemstones, hanging tools, soft dark vignette edges, the center of the picture calm and uncluttered.", 4101, (1472, 832)),
@@ -93,7 +133,36 @@ ASSETS = {
 }
 
 
-def workflow(prompt: str, seed: int, prefix: str, w: int = 1024, h: int = 1024) -> dict:
+# Bild-zu-Bild: liegt fuer ein Asset eine Vorlage guide_<name>.png in GUIDES, wird sie hochgeladen und
+# nur teilweise neu gemalt (DENOISE). So bleibt der Umriss der Vorlage erhalten.
+GUIDES = os.environ.get("KLEINOD_GUIDES", os.path.join(os.path.dirname(os.path.abspath(__file__)), "guides"))
+DENOISE = float(os.environ.get("KLEINOD_DENOISE", "0.82"))
+
+
+def workflow(prompt: str, seed: int, prefix: str, w: int = 1024, h: int = 1024, guide: str = "") -> dict:
+    wf = _workflow(prompt, seed, prefix, w, h)
+    if guide:
+        wf["10"] = {"class_type": "LoadImage", "inputs": {"image": guide}}
+        wf["11"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["10", 0], "vae": ["3", 0]}}
+        wf["7"]["inputs"]["latent_image"] = ["11", 0]
+        wf["7"]["inputs"]["denoise"] = DENOISE
+        del wf["6"]
+    return wf
+
+
+def upload(path: str) -> str:
+    bnd = uuid.uuid4().hex
+    nl = chr(13) + chr(10)
+    head = ("--" + bnd + nl + 'Content-Disposition: form-data; name="image"; filename="' + os.path.basename(path) + '"' + nl
+            + "Content-Type: image/png" + nl + nl).encode()
+    tail = (nl + "--" + bnd + nl + 'Content-Disposition: form-data; name="overwrite"' + nl + nl + "true" + nl
+            + "--" + bnd + "--" + nl).encode()
+    body = head + open(path, "rb").read() + tail
+    req = urllib.request.Request(URL + "/upload/image", data=body, headers={"Content-Type": "multipart/form-data; boundary=" + bnd})
+    return json.loads(urllib.request.urlopen(req).read())["name"]
+
+
+def _workflow(prompt: str, seed: int, prefix: str, w: int = 1024, h: int = 1024) -> dict:
     return {
         "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux3-image-klein-base-int8-convrot.safetensors", "weight_dtype": "default"}},
         "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_4b_int8_convrot.safetensors", "type": "flux3", "device": "default"}},
@@ -122,7 +191,15 @@ def main():
     for name in names:
         style, subject, seed, *size = ASSETS[name]
         w, h = size[0] if size else (1024, 1024)
-        wf = workflow(subject + " " + style, seed, "kleinod_" + name, w, h)
+        global DENOISE
+        if name in JEWEL_REROLL:
+            seed += JEWEL_REROLL[name][0]
+            DENOISE = JEWEL_REROLL[name][1]
+        else:
+            DENOISE = float(os.environ.get("KLEINOD_DENOISE", "0.82"))
+        gp = os.path.join(GUIDES, "guide_" + name + ".png")
+        guide = upload(gp) if os.path.exists(gp) else ""
+        wf = workflow(subject + " " + style, seed, "kleinod_" + name, w, h, guide)
         pid = post("/prompt", {"prompt": wf})["prompt_id"]
         t0 = time.time()
         while True:

@@ -12,3 +12,6 @@
 .venv-tools/
 .mcp-tools/
 build/
+
+# Vorlagen fuer Schaustueck-Bilder (aus gem_guides.py neu erzeugbar)
+tools/comfy/guides/

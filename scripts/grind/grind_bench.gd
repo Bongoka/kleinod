@@ -53,6 +53,7 @@ var _shake := Juice.Shake.new()
 var _tension := 0.0
 var _confirm_t := 0.0
 var _spd := 1.0         # Tempo der Auswertung (Klick = schneller)
+var _unlocked := 0      # mit diesem Stein neu freigeschaltete Schwierigkeit (0 = keine)
 
 var _rig: Node2D
 var _back: Node2D
@@ -711,6 +712,7 @@ func _finish() -> void:
 	Game.s.gems.append(gem)
 	Game.s.crafts += 1
 	Game.refill_stones()   # sofort ein neuer, zufälliger Rohstein derselben Schwierigkeit
+	_unlocked = Game.check_unlock(gem)
 	Game.save()
 	_evaluate_show(gem)
 
@@ -956,12 +958,24 @@ func _stamp_rarity(gem: Dictionary) -> void:
 	add_child(stat)
 	_fade_in(stat)
 	await _wait(0.3)
+	if _unlocked > 0:
+		await _wait(0.6)
+		var nl := ink_label("Neue Rohsteine: %s %s" % [Data.stars(_unlocked), Data.TIERS[_unlocked]], 30, Color("#ffe7a8"), true, true)
+		nl.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 0.9))
+		nl.add_theme_constant_override("outline_size", 7)
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nl.size = Vector2(760, 44)
+		nl.position = Vector2(430 - 380, 172)
+		add_child(nl)
+		_fade_in(nl)
+		Sfx.play("good", 0.8)
 
-## Prunkstück: Bei Episch und Legendär wird aus dem geschliffenen Stein das gezeichnete Schmuckbild
-## der Zielform, eingefärbt in der Farbe der Steinart. Gedreht und gestreckt, bis es die Form genau deckt.
+## Prunkstück: Bei Episch und Legendär wird aus dem geschliffenen Stein das gemalte Schmuckbild
+## der Zielform in der Farbe der Steinart (gem_<form>_<art>). Die Bilder haben genau den Umriss
+## der Zielform (tools/comfy/gem_guides.py) und werden nur noch auf die Größe gestreckt.
 func _show_showpiece(rar_col: Color) -> void:
 	var key: String = stone.get("shape", "")
-	var tex := Data.tex("gem_" + key)
+	var tex := Data.tex("gem_%s_%s" % [key, stone.type])
 	if tex == null:
 		return
 	var fit: Dictionary = ev.fit
@@ -974,32 +988,24 @@ func _show_showpiece(rar_col: Color) -> void:
 		hi = hi.max(p)
 	var want := (hi - lo) * us * 1.03
 	var art := Vector2(tex.get_size())
-	var rotate := (art.x > art.y) != (want.x > want.y) and absf(log(art.x / art.y)) > 0.12
-	var col: Color = Data.GEM_TYPES[stone.type].color
 	var holder := Node2D.new()
 	holder.position = _to_view(fit.center) + (lo + hi) * 0.5 * us
 	_rig.add_child(holder)
 	for glow in [false, true]:
 		var sp := Sprite2D.new()
 		sp.texture = tex
-		if rotate:
-			sp.rotation = PI / 2.0
-			sp.scale = Vector2(want.y / art.x, want.x / art.y)
-		else:
-			sp.scale = want / art
+		sp.scale = want / art
 		if glow:
-			# leuchtende Kopie obendrauf: macht es glänzend
+			# leuchtende Kopie obendrauf: blitzt beim Erscheinen auf und klingt ab
 			var m := CanvasItemMaterial.new()
 			m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 			sp.material = m
-			sp.modulate = Color(col.lightened(0.4), 0.0)
-		else:
-			sp.modulate = Color(col.lightened(0.25), 0.0)
+		sp.modulate = Color(1, 1, 1, 0)
 		holder.add_child(sp)
 		var tw := sp.create_tween()
-		tw.tween_property(sp, "modulate:a", 0.35 if glow else 1.0, 0.5)
+		tw.tween_property(sp, "modulate:a", 0.6 if glow else 1.0, 0.5)
 		if glow:
-			tw.tween_property(sp, "modulate:a", 0.15, 1.2).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(sp, "modulate:a", 0.0, 1.4).set_trans(Tween.TRANS_SINE)
 	holder.scale = Vector2(0.85, 0.85)
 	holder.create_tween().tween_property(holder, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_gem.create_tween().tween_property(_gem, "modulate:a", 0.0, 0.5)

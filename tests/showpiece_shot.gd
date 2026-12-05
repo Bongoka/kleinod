@@ -3,6 +3,7 @@ extends Node
 ## Start: Godot_..._console.exe --path . res://tests/showpiece_shot.tscn -- <ausgabeordner>
 func _ready() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
+	Game.SAVE_PATH = "user://kleinod_test.json"   # echter Spielstand bleibt unberührt
 	Game.new_game()
 	var keys: Array = Data.SHAPES.keys()
 	var types: Array = Data.GEM_TYPES.keys()

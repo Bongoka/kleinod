@@ -160,6 +160,9 @@ func _panel_grind() -> void:
 		row.add_child(b)
 		card.add_child(row)
 		body.add_child(card)
+	if Game.tier() < 3:
+		var nt := Game.tier() + 1
+		body.add_child(UI.label("%s %s öffnet sich mit einem Stein ab %s." % [Data.stars(nt), Data.TIERS[nt], Data.RARITIES[Game.UNLOCK_RARITY].name], 13, UI.SOFT, true))
 	body.add_child(UI.label("Fertige Steine (%d)" % Game.s.gems.size(), 20))
 	var gems: Array = Game.s.gems.duplicate()
 	gems.reverse()
@@ -336,7 +339,7 @@ func _end_battle(res: String, enc: Dictionary, cb: Callable) -> void:
 		for i in loot.n:
 			if randf() < loot.chance:
 				var t: String = loot.types.pick_random()
-				var gr: int = loot.grades.pick_random()
+				var gr: int = mini(int(loot.grades.pick_random()), Game.tier())   # nur freigeschaltete Stufen
 				Game.add_stone(t, gr)
 				lines.append("Roh-%s %s" % [Data.GEM_TYPES[t].name, Data.stars(gr)])
 		var metal: Array = loot.metal
