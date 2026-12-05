@@ -21,7 +21,7 @@ func _ready() -> void:
 	for n in npcs.npcs:
 		print("NPC ", n.id, " bei ", n.pos)
 	await _shot("village_overview")
-	for id in ["fuchs", "kroete", "hahn", "eule", "baer", "rabe"]:
+	for id in ["fuchs", "kroete", "hahn"]:
 		await _talk(id, id == "fuchs")
 	# zweites Mal: Plauderei statt Begrüßung
 	await _talk("kroete", false)
@@ -38,9 +38,8 @@ func _npc(id: String) -> Dictionary:
 func _talk(id: String, detail: bool) -> void:
 	var w: World = main.world
 	var n := _npc(id)
-	if not n.has("companion"):
-		w.player.pos = n.pos + Vector2(-1.1, 0.25)
-		w.player.trail.clear()
+	w.player.pos = n.pos + Vector2(-1.1, 0.25)
+	w.player.trail.clear()
 	w._cam.position = w.player.pos * World.TS
 	w._cam.reset_smoothing()
 	await _sec(0.4)

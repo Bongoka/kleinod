@@ -3,7 +3,6 @@ extends Node2D
 ## Dorfbewohner in der Welt: stehen herum, atmen, schauen zur Spielerin, wackeln beim Reden.
 ## In der Nähe erscheint „Sprechen [E]“; E / Leertaste / Enter oder ein Klick auf die Figur startet
 ## das Gespräch. Ein gelbes „!“ zeigt, dass die Figur etwas Neues zu erzählen hat.
-## Die Gefährten aus der Heldengruppe (Holger, Grimm, Harald) laufen mit: anklicken oder T drücken.
 ## Wird von main.gd als Kind der Welt angelegt (Koordinaten = Welt-Pixel).
 
 ## Wunschplatz jeder Figur (in Kacheln). Ist er belegt, sucht sie sich den nächsten freien Fleck.
@@ -12,8 +11,6 @@ const SPOTS := {
 	"kroete": Vector2(15.9, 25.7),   # am Teich
 	"hahn": Vector2(22.6, 19.0),     # am Osttor zum Wald
 }
-## Heldengruppe (World.PARTY_ORDER) -> Figur im Dialog. Die Anführerin (Kiesel) spricht selbst.
-const PARTY_CAST := {"baer": "baer", "fleder": "rabe", "eule": "eule"}
 const TALK_R := 1.6       # so nah muss man ran (Kacheln)
 const CLICK_R := 4.0      # Anklicken geht aus etwas größerer Entfernung
 const BODY_R := 0.5       # man läuft nicht durch Figuren hindurch
@@ -34,17 +31,6 @@ func _ready() -> void:
 	z_index = 12
 	for id in SPOTS:
 		_spawn(id, _free_spot(SPOTS[id]))
-	_add_companions.call_deferred()
-
-## Gefährten: ihre Sprites gehören der Welt (sie folgen der Spielerin), hier nur fürs Reden gemerkt.
-func _add_companions() -> void:
-	for i in World.PARTY_ORDER.size():
-		var hero: String = World.PARTY_ORDER[i]
-		if not PARTY_CAST.has(hero) or i >= world._party_sprites.size():
-			continue
-		var s: Sprite2D = world._party_sprites[i]
-		npcs.append({"id": PARTY_CAST[hero], "companion": true, "pos": s.position / World.TS, "node": s, "sprite": s,
-			"base": 1.0, "bump": 0.0, "ph": randf() * TAU, "face": 1.0})
 
 func _spawn(id: String, p: Vector2) -> void:
 	var holder := Node2D.new()
@@ -98,13 +84,8 @@ func _spot_ok(p: Vector2) -> bool:
 func _process(dt: float) -> void:
 	_t += dt
 	var pp: Vector2 = world.player.pos
-	for n in npcs:
-		if n.has("companion"):
-			n.pos = n.node.position / World.TS
 	# nicht durch Figuren laufen: sanft herausschieben
 	for n in npcs:
-		if n.has("companion"):
-			continue
 		var d: Vector2 = pp - n.pos
 		var len := d.length()
 		if len < BODY_R:
@@ -116,8 +97,6 @@ func _process(dt: float) -> void:
 	if world.active and _box == null:
 		var best := TALK_R
 		for n in npcs:
-			if n.has("companion"):
-				continue
 			var d := pp.distance_to(n.pos)
 			if d < best:
 				best = d
@@ -130,12 +109,6 @@ func _animate(n: Dictionary, dt: float, pp: Vector2) -> void:
 	var s: Sprite2D = n.sprite
 	var talking: bool = _box != null and n.id == _talker.get("id", "")
 	n.bump = move_toward(n.bump, 0.0, dt * 6.0)
-	if n.has("companion"):
-		# die Welt setzt Größe und Drehung jedes Bild neu; beim Reden kommt das Wackeln obendrauf
-		if talking:
-			s.rotation = sin(_t * 16.0) * 0.05
-			s.scale.y *= 1.0 + n.bump * 0.07
-		return
 	# zur Spielerin drehen, wenn sie nah ist (die Bilder schauen von Haus aus nach rechts)
 	if pp.distance_to(n.pos) < 4.0 and absf(pp.x - n.pos.x) > 0.3:
 		n.face = signf(pp.x - n.pos.x)
@@ -156,11 +129,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.physical_keycode in [KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and not _near.is_empty():
 			get_viewport().set_input_as_handled()
 			talk(_near)
-		elif e.physical_keycode == KEY_T:
-			var c := _companion_to_talk()
-			if not c.is_empty():
-				get_viewport().set_input_as_handled()
-				talk(c)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		var m := get_global_mouse_position()
 		for n in npcs:
@@ -169,19 +137,6 @@ func _unhandled_input(e: InputEvent) -> void:
 				world.release_pointer()
 				talk(n)
 				return
-
-## T: zuerst wer etwas Neues hat, sonst reihum.
-var _comp_turn := 0
-
-func _companion_to_talk() -> Dictionary:
-	var comps := npcs.filter(func(n): return n.has("companion"))
-	if comps.is_empty():
-		return {}
-	for c in comps:
-		if not _next_once(c.id).is_empty():
-			return c
-	_comp_turn += 1
-	return comps[_comp_turn % comps.size()]
 
 func _hit(n: Dictionary, m: Vector2) -> bool:
 	var s: Sprite2D = n.sprite
@@ -202,8 +157,7 @@ func talk(n: Dictionary) -> void:
 	_gifts.clear()
 	world.active = false
 	world.release_pointer()
-	if not n.has("companion"):
-		n.face = signf(world.player.pos.x - n.pos.x) if absf(world.player.pos.x - n.pos.x) > 0.1 else n.face
+	n.face = signf(world.player.pos.x - n.pos.x) if absf(world.player.pos.x - n.pos.x) > 0.1 else n.face
 	world.player.face = int(signf(n.pos.x - world.player.pos.x)) if absf(world.player.pos.x - n.pos.x) > 0.1 else world.player.face
 	_layer = CanvasLayer.new()
 	_layer.layer = 4
@@ -346,14 +300,7 @@ func _draw() -> void:
 			draw_arc(c, 13.0, 0, TAU, 32, Color(UI.INK, 0.8), 2.0, true)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-4, 10), c + Vector2(4, 11), c + Vector2(-2, 18)]), Color("#fff4c8"))
 			_text(f, c + Vector2(0, 7), "!", 20, UI.WARM_DARK, Color(1, 1, 1, 0))
-			if n.has("companion"):
-				# Gefährten spricht man mit T an
-				var key := Rect2(c + Vector2(11, -20), Vector2(15, 15))
-				draw_rect(key, UI.INK)
-				_text(f, key.get_center() + Vector2(0, 5), "T", 11, Color("#fcf5e1"), Color(0, 0, 0, 0))
 			top.y -= 30.0
-		if n.has("companion"):
-			continue
 		if d < 4.5:
 			var a := clampf((4.5 - d) / 1.5, 0.0, 1.0)
 			_text(f, top + Vector2(0, -2), DialogCast.display_name(n.id), 15, Color(UI.INK, a), Color(1, 1, 1, 0.85 * a))
