@@ -35,6 +35,7 @@ Image.open(latest("bg_study")).convert("RGB").save(os.path.join(ROOT, "bg", "stu
 for n in ["quarry", "cavemine", "forest"]:
     Image.open(latest("bg_" + n)).convert("RGB").save(os.path.join(ROOT, "bg", n + ".jpg"), quality=90)
 seamless(Image.open(latest("tex_rock"))).save(os.path.join(ROOT, "tex", "rock.png"))
+seamless(Image.open(latest("tex_cobble"))).save(os.path.join(ROOT, "tex", "cobble.png"))
 im = Image.open(latest("bg_cavemine")).convert("RGB")
 w, h = im.size
 im.crop((int(w * 0.07), int(h * 0.09), int(w * 0.93), int(h * 0.91))).resize((w, h), Image.LANCZOS).save(os.path.join(ROOT, "bg", "cavemine.jpg"), quality=90)

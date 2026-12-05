@@ -17,17 +17,69 @@ const TS := 44.0
 const BAND0 := 8
 const BAND1 := 32
 const GATEX := 52
-const SPAWN := Vector2(9.5, 17.5)
+const SPAWN := Vector2(10.4, 19.6)
 ## Orte ohne Gebäude, die man betreten kann (wie eine Tür).
-const SPOTS := [
-	{"kind": "pond", "name": "Angelplatz", "door": Vector2i(17, 21)},
+const SPOTS := []
+
+## Kieselgrund ist eine Lichtung im Wald: Die Häuser stehen frei, nicht auf dem Raster.
+## pos = Mitte der Unterkante (in Kacheln, Kommazahlen erlaubt), w = Breite der Grundfläche, hgt = Bildhöhe,
+## ext = so viele Pixel wächst der Stamm nach oben aus dem Bild (Baumstamm-Haus). Tür = pos + (0, 0.45).
+## Jedes Haus ist ein eigenes Bild (house_<id>), damit es später aufgewertet werden kann.
+const BUILDINGS := [
+	{"pos": Vector2(3.8, 12.9), "w": 3.0, "kind": "forge", "name": "Schmiede", "tex": "house_forge", "hgt": 168.0},
+	{"pos": Vector2(8.2, 11.6), "w": 3.2, "kind": "home", "name": "Heim", "tex": "house_trunk", "hgt": 280.0, "ext": 320.0},
+	{"pos": Vector2(12.9, 12.6), "w": 3.0, "kind": "esse", "name": "Köhlerei", "tex": "house_kiln", "hgt": 150.0},
+	{"pos": Vector2(17.0, 11.3), "w": 2.8, "kind": "abschrecken", "name": "Härterei", "tex": "house_quench", "hgt": 158.0},
+	{"pos": Vector2(20.0, 15.4), "w": 3.0, "kind": "grind", "name": "Schleiferei", "tex": "house_grind", "hgt": 165.0},
+	{"pos": Vector2(2.6, 19.6), "w": 2.0, "kind": "gravur", "name": "Runenturm", "tex": "house_rune", "hgt": 190.0},
+	{"pos": Vector2(2.9, 25.6), "w": 3.4, "kind": "sortieren", "name": "Erzhöhle", "tex": "house_cave", "hgt": 170.0},
+	{"pos": Vector2(16.0, 18.9), "w": 2.8, "kind": "schloss", "name": "Schlosserei", "tex": "house_lock", "hgt": 155.0},
+	{"pos": Vector2(20.0, 21.9), "w": 3.0, "kind": "braeu", "name": "Kräuterhütte", "tex": "house_herb", "hgt": 160.0},
+	{"pos": Vector2(7.6, 29.2), "w": 3.0, "kind": "giessen", "name": "Gießerei", "tex": "house_foundry", "hgt": 172.0},
+	{"pos": Vector2(18.4, 27.0), "w": 2.2, "kind": "angeln", "name": "Angelhütte", "tex": "house_fishhut", "hgt": 120.0},
 ]
 
-const BUILDINGS := [
-	{"x": 3, "y": 10, "w": 3, "h": 3, "kind": "forge", "name": "Schmiede", "tex": "bld_forge", "door": Vector2i(4, 13)},
-	{"x": 8, "y": 10, "w": 3, "h": 3, "kind": "grind", "name": "Schleiferei", "tex": "bld_grind", "door": Vector2i(9, 13)},
-	{"x": 13, "y": 10, "w": 3, "h": 3, "kind": "home", "name": "Heim", "tex": "bld_home", "door": Vector2i(14, 13)},
+## Trampelpfade: [Breite in Kacheln, Stützpunkte]. Werden als weiche Kurven gezeichnet.
+const TRAILS := [
+	[0.95, [Vector2(24.5, 20.4), Vector2(21.6, 19.6), Vector2(18.8, 17.7), Vector2(15.6, 16.6), Vector2(12.6, 16.9), Vector2(10.6, 17.6),
+		Vector2(8.4, 16.2), Vector2(5.6, 15.0), Vector2(3.8, 13.35)]],
+	[0.62, [Vector2(9.4, 16.6), Vector2(8.6, 14.0), Vector2(8.2, 12.05)]],
+	[0.62, [Vector2(11.9, 16.7), Vector2(12.6, 14.6), Vector2(12.9, 13.05)]],
+	[0.62, [Vector2(15.9, 16.6), Vector2(16.6, 14.0), Vector2(17.0, 11.75)]],
+	[0.62, [Vector2(19.3, 18.0), Vector2(20.0, 15.85)]],
+	[0.62, [Vector2(21.6, 19.6), Vector2(22.5, 21.0), Vector2(21.7, 22.5), Vector2(20.0, 22.35)]],
+	[0.62, [Vector2(11.6, 18.0), Vector2(13.8, 19.9), Vector2(16.0, 19.35)]],
+	[0.62, [Vector2(9.6, 18.2), Vector2(6.4, 19.3), Vector2(4.2, 20.5), Vector2(2.6, 20.05)]],
+	[0.8, [Vector2(10.6, 17.6), Vector2(10.0, 21.5), Vector2(9.0, 24.6), Vector2(8.4, 26.6)]],
+	[0.62, [Vector2(9.6, 22.4), Vector2(6.8, 24.0), Vector2(5.4, 26.4), Vector2(2.9, 26.05)]],
+	[0.62, [Vector2(8.4, 26.6), Vector2(9.9, 28.3), Vector2(9.3, 29.9), Vector2(7.6, 29.65)]],
+	[0.7, [Vector2(8.4, 26.6), Vector2(11.0, 27.6), Vector2(13.4, 27.3), Vector2(16.0, 27.9), Vector2(18.4, 27.45)]],
 ]
+const PLAZA := Vector2(10.6, 17.4)
+const PLAZA_R := 1.9
+const POND := Vector2(13.4, 24.4)
+const POND_R := Vector2(3.0, 1.9)
+## Riesige alte Bäume: man sieht nur den Stamm, die Krone ist weit über dem Bild. [Bild, Fußpunkt, Breite px]
+const GIANTS := [
+	["trunk_giant_a", Vector2(6.0, 9.7), 200.0], ["trunk_giant_b", Vector2(14.9, 9.5), 190.0], ["trunk_giant_b", Vector2(0.7, 16.4), 180.0],
+	["trunk_giant_a", Vector2(22.3, 12.0), 210.0], ["trunk_giant_a", Vector2(0.5, 27.4), 180.0], ["trunk_giant_b", Vector2(19.8, 8.9), 170.0],
+	["trunk_giant_a", Vector2(1.6, 9.2), 170.0], ["trunk_giant_b", Vector2(10.9, 8.6), 150.0],
+]
+## Feste Deko; dazu kommt noch zufällig verteiltes Gebüsch (_scatter_village).
+const DECO := [
+	["deco_well", Vector2(10.6, 17.1), 70.0],
+	["deco_bench", Vector2(9.0, 16.3), 34.0], ["deco_bench", Vector2(12.3, 16.5), 34.0],
+	["deco_lantern", Vector2(5.2, 14.2), 64.0], ["deco_lantern", Vector2(14.0, 16.0), 64.0], ["deco_lantern", Vector2(19.0, 19.2), 64.0],
+	["deco_lantern", Vector2(9.1, 21.2), 64.0], ["deco_lantern", Vector2(11.7, 26.9), 64.0], ["deco_lantern", Vector2(16.4, 27.4), 64.0],
+	["deco_barrels", Vector2(5.8, 12.7), 40.0], ["deco_barrels", Vector2(10.0, 11.6), 38.0], ["deco_barrels", Vector2(21.8, 21.7), 38.0],
+	["deco_cart", Vector2(14.9, 13.3), 44.0], ["deco_cart", Vector2(5.0, 26.0), 44.0],
+	["deco_fence", Vector2(5.5, 29.9), 30.0], ["deco_fence", Vector2(5.2, 28.8), 30.0],
+	["deco_mushrooms", Vector2(9.6, 29.5), 22.0], ["deco_mushrooms", Vector2(5.9, 30.6), 20.0],
+	["deco_sign", Vector2(23.0, 19.3), 58.0],
+	["deco_log", Vector2(12.2, 21.4), 44.0], ["deco_stump", Vector2(18.2, 24.0), 34.0],
+]
+const LILIES := [Vector2(-0.9, -0.2), Vector2(1.6, 0.4), Vector2(0.8, -0.9)]
+
 const ZONE_NAMES := {"V": "Dorf Kieselgrund", "A": "Glimmerwald", "B": "Kristallhöhle", "Q": "Mottennest"}
 const ZONE_TINT := {"V": Color(1.0, 0.98, 0.94), "A": Color(0.95, 1.0, 0.94), "B": Color(0.82, 0.88, 1.0), "Q": Color(0.72, 0.62, 0.86)}
 const PARTY_ORDER := ["otter", "baer", "fleder", "eule"]
@@ -67,6 +119,8 @@ static func zone_of(x: int) -> String:
 
 func _ready() -> void:
 	_tex = {"grass": load("res://assets/tex/grass.png"), "cave": load("res://assets/tex/cave.png"), "nest": load("res://assets/tex/nest.png")}
+	if ResourceLoader.exists("res://assets/tex/cobble.png"):
+		_tex.cobble = load("res://assets/tex/cobble.png")
 	_sway = ShaderMaterial.new()
 	_sway.shader = preload("res://shaders/sway.gdshader")
 	_build_map()
@@ -147,16 +201,101 @@ func _build_map() -> void:
 			grid[y * MW + x] = o
 	for y in range(BAND0, BAND1 + 1):
 		grid[y * MW + GATEX] = 4 if (y >= 18 and y <= 22) else 1
-	_clear(1, 9, 20, 30)
+	_sample_trails()
+	# Lichtung: unregelmäßiger Rand; Häuser und Pfade halten sich den Platz frei.
+	for y in range(BAND0, BAND1 + 1):
+		for x in range(1, 25):
+			var c := Vector2(x + 0.5, y + 0.5)
+			var free := _trail_dist(c) < 0.9 or _near_house(c, 1.0)
+			if x < 22:
+				grid[y * MW + x] = 0 if (free or _in_clearing(c)) else 1
+			elif free:
+				grid[y * MW + x] = 0
 	_clear(43, 14, 51, 26)
 	_clear(75, 14, 86, 26)
-	for y in range(22, 27):
-		for x in range(15, 20):
-			grid[y * MW + x] = 2
+	for y in range(BAND0, BAND1 + 1):
+		for x in range(1, 22):
+			if _in_pond(Vector2(x + 0.5, y + 0.5)):
+				grid[y * MW + x] = 2
+	grid[16 * MW + 10] = 3      # Brunnen
 	for b in BUILDINGS:
-		for y in range(b.y, b.y + b.h):
-			for x in range(b.x, b.x + b.w):
-				grid[y * MW + x] = 3
+		var w: float = b.w
+		var p: Vector2 = b.pos
+		for y in range(int(p.y - w * 0.6), int(ceil(p.y))):
+			for x in range(int(p.x - w / 2.0), int(ceil(p.x + w / 2.0))):
+				var c := Vector2(x + 0.5, y + 0.5)
+				if absf(c.x - p.x) < w / 2.0 and c.y < p.y and c.y > p.y - w * 0.6:
+					grid[y * MW + x] = 3
+	for g in GIANTS:
+		var gp: Vector2 = g[1]
+		var cx := int(gp.x)
+		var cy := int(gp.y - 0.4)
+		if cy >= 0 and cy < MH:
+			for dx in [-1, 0, 1]:
+				if cx + dx > 0 and cx + dx < MW and absf(cx + dx + 0.5 - gp.x) < 1.1:
+					grid[cy * MW + cx + dx] = 3
+
+## Abgetastete Pfadpunkte (x, y, Radius) in Kacheln.
+var _trail_pts: Array = []
+
+func _sample_trails() -> void:
+	_trail_pts.clear()
+	for tr in TRAILS:
+		var w: float = tr[0]
+		var pts: Array = tr[1]
+		for i in pts.size() - 1:
+			var p0: Vector2 = pts[maxi(i - 1, 0)]
+			var p1: Vector2 = pts[i]
+			var p2: Vector2 = pts[i + 1]
+			var p3: Vector2 = pts[mini(i + 2, pts.size() - 1)]
+			var n := maxi(4, int(p1.distance_to(p2) * 7.0))
+			for k in n:
+				var t := float(k) / n
+				var q := 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t * t * t)
+				var r := w * 0.5 * (1.0 + 0.12 * sin(q.x * 1.7 + q.y * 0.9) + 0.07 * sin(q.y * 3.1 - q.x * 0.6))
+				_trail_pts.append(Vector3(q.x, q.y, r))
+		var last: Vector2 = pts[pts.size() - 1]
+		_trail_pts.append(Vector3(last.x, last.y, w * 0.5))
+
+## Abstand zum Pfadrand (negativ = auf dem Pfad).
+func _trail_dist(p: Vector2) -> float:
+	var best := 99.0
+	for q in _trail_pts:
+		best = minf(best, Vector2(q.x, q.y).distance_to(p) - q.z)
+	best = minf(best, p.distance_to(PLAZA) - PLAZA_R)
+	return best
+
+func _in_clearing(p: Vector2) -> bool:
+	var d := (p - Vector2(11.2, 20.4)) / Vector2(11.0, 11.6)
+	var a := d.angle()
+	var e := pow(pow(absf(d.x), 3.5) + pow(absf(d.y), 3.5), 1.0 / 3.5)
+	return e < 1.0 + 0.07 * sin(a * 3.0 + 1.3) + 0.05 * sin(a * 7.0 + 0.4) - 0.06 * (hashf(int(p.x), int(p.y), 11) - 0.5)
+
+func _near_house(p: Vector2, margin: float) -> bool:
+	for b in BUILDINGS:
+		var bp: Vector2 = b.pos
+		var w: float = b.w
+		if absf(p.x - bp.x) < w / 2.0 + margin and p.y < bp.y + margin and p.y > bp.y - w * 0.6 - margin:
+			return true
+	return false
+
+static func door_of(b: Dictionary) -> Vector2:
+	return b.pos + Vector2(0, 0.45)
+
+## Weicher, unregelmäßiger Teich.
+func _pond_r(a: float) -> float:
+	return 1.0 + 0.1 * sin(a * 3.0 + 0.7) + 0.06 * sin(a * 5.0 + 2.1)
+
+func _in_pond(p: Vector2) -> bool:
+	var d := (p - POND) / POND_R
+	return d.length() < _pond_r(d.angle()) * 0.95
+
+func _pond_poly(scale: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 48:
+		var a := TAU * i / 48.0
+		pts.append((POND + Vector2(cos(a), sin(a)) * POND_R * _pond_r(a) * scale) * TS)
+	return pts
 
 func _clear(x0: int, y0: int, x1: int, y1: int) -> void:
 	for y in range(y0, y1 + 1):
@@ -210,7 +349,7 @@ func _place_entities() -> void:
 		return out
 	var gi := 0
 	var specs := [[23, 42, 6, 1, "eisen", "A"], [23, 42, 6, 2, "gem", "A"], [54, 72, 6, 3, "silber", "B"], [54, 72, 6, 4, "gem", "B"],
-		[2, 20, 4, 7, "fichte", "V"], [23, 40, 5, 8, "eiche", "A"], [43, 50, 3, 9, "glut", "A"]]
+		[22, 27, 4, 7, "fichte", "A"], [23, 40, 5, 8, "eiche", "A"], [43, 50, 3, 9, "glut", "A"]]
 	for sp in specs:
 		for p in pick.call(sp[0], sp[1], sp[2], sp[3], 3.0):
 			var n := {"pos": p + Vector2(0.5, 0.5), "kind": sp[4], "zone": sp[5], "cool": 0.0, "prog": 0.0}
@@ -311,20 +450,221 @@ func _place_obstacles() -> void:
 			var base := Vector2(x + 0.5 + (v - 0.5) * 0.3, y + 0.95)
 			match z:
 				"V", "A":
-					var s := _sprite("prop_tree", base, 74.0 + v * 26.0, 52.0)
+					if z == "V":
+						# Waldrand frei und unregelmäßig: verschoben, verschieden groß, manchmal ein dichter Busch
+						base = Vector2(x + 0.5 + (hashf(x, y, 12) - 0.5) * 0.9, y + 0.6 + hashf(x, y, 13) * 0.6)
+						if v < 0.18 and y >= BAND0 and Data.tex("deco_bush_c"):
+							var bs := _sprite("deco_bush_c", base, 52.0 + v * 60.0, 44.0)
+							bs.material = _sway
+							if hashf(x, y, 14) < 0.5:
+								bs.scale.x *= -1.0
+							continue
+					var s := _sprite("prop_tree", base, (64.0 + v * 56.0) if z == "V" else (74.0 + v * 26.0), 52.0)
 					s.modulate = Color(1, 1, 1).lerp(Color("#b9dca8") if z == "A" else Color("#e8f4d8"), v * 0.7)
 					s.material = _sway
+					if hashf(x, y, 15) < 0.5:
+						s.scale.x *= -1.0
 				"B":
 					_sprite("prop_rock", base, 42.0 + v * 14.0, 50.0)
 				"Q":
 					_sprite("prop_spike", base, 58.0 + v * 20.0, 40.0)
 	for b in BUILDINGS:
-		var s := _sprite(b.tex, Vector2(b.x + b.w / 2.0, b.y + b.h), 150.0)
 		var t := Data.tex(b.tex)
+		if b.has("ext") and t:
+			_tall(t, b.pos + Vector2(0, 0.15), b.w * TS + 46.0, b.ext, b.w * TS + 30.0)
+			continue
+		var s := _sprite(b.tex, b.pos + Vector2(0, 0.15), b.get("hgt", 150.0))
 		if t:
-			var sc := minf(s.scale.x, (b.w * TS + 24.0) / t.get_width())
+			var sc := minf(s.scale.x, (b.w * TS + 46.0) / t.get_width())
 			s.scale = Vector2(sc, sc)
 		_add_shadow(s, b.w * TS + 30.0)
+	for g in GIANTS:
+		var t := Data.tex(g[0])
+		if t:
+			_tall(t, g[1], g[2], 900.0, g[2] * 0.9)
+	for d in DECO:
+		if Data.tex(d[0]) == null:
+			continue
+		var s := _sprite(d[0], d[1], d[2], d[2] * 0.7)
+		if d[0] in SWAYING:
+			s.material = _sway
+	_scatter_village()
+	_place_foreground()
+
+const SWAYING := ["deco_bush", "deco_bush_b", "deco_bush_c", "deco_fern", "deco_berry", "deco_grass", "deco_reeds", "deco_flowers"]
+
+## Gebüsch, Farne, Gras und Pilze frei auf der Lichtung verteilt (nicht auf Pfaden, Häusern, Teich).
+func _scatter_village() -> void:
+	var kinds := [["deco_bush", 3.0, 34.0, 54.0], ["deco_bush_b", 3.0, 30.0, 46.0], ["deco_bush_c", 1.5, 44.0, 62.0],
+		["deco_fern", 3.0, 30.0, 44.0], ["deco_berry", 1.0, 30.0, 40.0], ["deco_grass", 3.5, 22.0, 32.0],
+		["deco_flowers", 2.0, 20.0, 28.0], ["deco_mushrooms", 0.8, 16.0, 22.0], ["deco_rockmoss", 0.8, 22.0, 30.0]]
+	var avail := []
+	var total := 0.0
+	for k in kinds:
+		if Data.tex(k[0]):
+			avail.append(k)
+			total += k[1]
+	if avail.is_empty():
+		return
+	var placed := []
+	for i in 420:
+		var p := Vector2(0.6 + hashf(i, 1, 21) * 21.8, BAND0 + 0.6 + hashf(i, 2, 21) * (BAND1 - BAND0 - 0.4))
+		var cell := grid[int(p.y) * MW + int(p.x)]
+		var edge := cell == 1
+		if cell == 2 or cell == 3 or _in_pond(p):
+			continue
+		if _trail_dist(p) < 0.35 or _near_house(p, 0.15) or p.distance_to(SPAWN) < 1.2:
+			continue
+		# am Waldrand dichter, mitten auf der Lichtung lockerer
+		if not edge and hashf(i, 3, 21) < 0.55 and _trail_dist(p) > 1.5:
+			continue
+		var crowded := false
+		for q in placed:
+			if q.distance_to(p) < 0.75:
+				crowded = true
+				break
+		if crowded:
+			continue
+		placed.append(p)
+		var roll := hashf(i, 4, 21) * total
+		var k: Array = avail[0]
+		for kk in avail:
+			roll -= kk[1]
+			if roll <= 0.0:
+				k = kk
+				break
+		var hgt: float = lerpf(k[2], k[3], hashf(i, 5, 21))
+		var s := _sprite(k[0], p, hgt, hgt * 0.7)
+		if hashf(i, 6, 21) < 0.5:
+			s.scale.x *= -1.0
+		var shade := 0.88 + hashf(i, 7, 21) * 0.14
+		s.modulate = Color(shade, shade + 0.03, shade * 0.97)
+		if k[0] in SWAYING:
+			s.material = _sway
+	# Schilf rund um den Teich
+	if Data.tex("deco_reeds"):
+		for a in [0.3, 1.1, 2.3, 2.9, 3.7, 4.4, 5.6]:
+			var rp := POND + Vector2(cos(a), sin(a)) * POND_R * _pond_r(a) * 1.02
+			var s := _sprite("deco_reeds", rp, 38.0 + hashf(int(a * 10), 1, 22) * 12.0, 24.0)
+			s.material = _sway
+
+## Hoher Stamm: unten das Bild, darüber wächst die oberste Bildzeile weiter nach oben und verblasst.
+var _trunks: Array = []
+
+func _tall(t: Texture2D, foot: Vector2, w: float, ext: float, shadow_w: float) -> void:
+	var tr := TallTrunk.new()
+	tr.tex = t
+	tr.w = w
+	tr.ext = ext
+	tr.position = foot * TS
+	var sh := Sprite2D.new()
+	sh.texture = UI.radial_tex()
+	sh.show_behind_parent = true
+	sh.modulate = Color(0.1, 0.12, 0.05, 0.32)
+	sh.scale = Vector2(shadow_w / 128.0, shadow_w * 0.32 / 128.0)
+	tr.add_child(sh)
+	_ysort.add_child(tr)
+	_trunks.append(tr)
+
+## Steht die Figur hinter einem hohen Stamm, wird er durchscheinend.
+func _update_trunks(dt: float) -> void:
+	var pp: Vector2 = player.pos * TS
+	for tr in _trunks:
+		var top: float = tr.position.y - tr.w * tr.tex.get_height() / tr.tex.get_width() - tr.ext * 0.5
+		var behind: bool = absf(pp.x - tr.position.x) < tr.w * 0.42 and pp.y < tr.position.y - 8.0 and pp.y > top
+		var target := 0.38 if behind else 1.0
+		if absf(tr.fade - target) > 0.01:
+			tr.fade = move_toward(tr.fade, target, dt * 3.0)
+			tr.queue_redraw()
+
+class TallTrunk extends Node2D:
+	var tex: Texture2D
+	var w := 100.0
+	var ext := 0.0
+	var fade := 1.0
+
+	func _draw() -> void:
+		var h := w * tex.get_height() / tex.get_width()
+		var col := Color(1, 1, 1, fade)
+		draw_texture_rect(tex, Rect2(-w / 2.0, -h, w, h), false, col)
+		if ext <= 0.0:
+			return
+		var v1 := 4.0 / tex.get_height()
+		var v0 := 1.0 / tex.get_height()
+		var dark := Color(0.82, 0.86, 0.8, fade)
+		var gone := Color(0.7, 0.76, 0.7, 0.0)
+		var mid := -h - ext * 0.5
+		# unterer Teil deckend (leicht dunkler: Schatten der Krone), oberer verblasst
+		draw_polygon(PackedVector2Array([Vector2(-w / 2.0, mid), Vector2(w / 2.0, mid), Vector2(w / 2.0, -h + 1.0), Vector2(-w / 2.0, -h + 1.0)]),
+			PackedColorArray([dark, dark, col, col]), PackedVector2Array([Vector2(0, v0), Vector2(1, v0), Vector2(1, v1), Vector2(0, v1)]), tex)
+		draw_polygon(PackedVector2Array([Vector2(-w / 2.0, -h - ext), Vector2(w / 2.0, -h - ext), Vector2(w / 2.0, mid), Vector2(-w / 2.0, mid)]),
+			PackedColorArray([gone, gone, dark, dark]), PackedVector2Array([Vector2(0, v0), Vector2(1, v0), Vector2(1, v0), Vector2(0, v0)]), tex)
+
+## Vordergrund: An allen vier Bildrändern ragen Äste und Blätter herein, als würde man durch das Laub
+## in den Wald schauen. Sie gleiten schneller vorbei als der Boden (Parallax): oben/unten seitwärts,
+## links/rechts auf und ab. Nur im Grünen (Dorf und Wald), in der Höhle blenden sie aus.
+var _fg: Node2D
+var _fg_items: Array = []
+const FG_K := 1.45          # Blätter bewegen sich 1,45-mal so schnell wie der Boden
+const FG_P := 230.0         # Abstand der Blätter entlang des Rands (Bildschirm-Pixel)
+
+func _place_foreground() -> void:
+	_fg = Node2D.new()
+	_fg.z_index = 30
+	add_child(_fg)
+	var texs := ["fg_branch_a", "fg_branch_b", "fg_branch_c"]
+	var vs := get_viewport_rect().size
+	# Rand: 0 oben, 1 unten, 2 links, 3 rechts
+	var k := 0
+	for edge in 4:
+		var length := vs.x if edge < 2 else vs.y
+		var n := int(ceil((length + 2.0 * FG_P) / FG_P)) + 1
+		for i in n:
+			k += 1
+			var t := Data.tex(texs[int(hashf(k, 1, 7) * 3.0) % 3])
+			if t == null:
+				continue
+			var s := Sprite2D.new()
+			s.texture = t
+			var big := hashf(k, 2, 7)
+			var size := (200.0 + big * 120.0) * (0.9 if edge >= 2 else 1.0)
+			var sc := size / maxf(t.get_width(), t.get_height())
+			var flip := -1.0 if hashf(k, 3, 7) < 0.5 else 1.0
+			# Bildoberkante zeigt nach außen (fg_branch_a hat dort eine gerade Schnittkante)
+			var rot: float = [0.0, PI, -PI * 0.5, PI * 0.5][edge] + (hashf(k, 4, 7) - 0.5) * 0.5
+			s.rotation = rot
+			var shade := 0.55 + hashf(k, 5, 7) * 0.2
+			s.modulate = Color(shade, shade + 0.07, shade * 0.88)
+			s.material = _sway
+			_fg.add_child(s)
+			# depth: wie weit das Blatt ins Bild ragt (Mitte knapp außerhalb des Rands)
+			_fg_items.append({"node": s, "edge": edge, "slot": i * FG_P + hashf(k, 6, 7) * FG_P * 0.6,
+				"span": n * FG_P, "depth": -size * 0.3 + hashf(k, 7, 7) * size * 0.16, "sc": Vector2(sc * flip, sc)})
+
+func _update_foreground() -> void:
+	if _fg == null:
+		return
+	var vs := get_viewport_rect().size
+	var zoom := _cam.zoom.x
+	var center := _cam.get_screen_center_position()
+	var scroll := center * zoom * FG_K
+	# nur im Grünen
+	var a := clampf((GATEX - 1.0 - player.pos.x) / 3.0, 0.0, 1.0) * clampf(player.t * 2.0 - 0.4, 0.0, 1.0)
+	_fg.modulate.a = a
+	_fg.visible = a > 0.0
+	if not _fg.visible:
+		return
+	for it in _fg_items:
+		var along: float = fposmod(it.slot - (scroll.x if it.edge < 2 else scroll.y), it.span) - FG_P
+		var d: float = it.depth
+		var sp: Vector2
+		match it.edge:
+			0: sp = Vector2(along, d)
+			1: sp = Vector2(along, vs.y - d)
+			2: sp = Vector2(d, along)
+			_: sp = Vector2(vs.x - d, along)
+		it.node.position = center + (sp - vs / 2.0) / zoom
+		it.node.scale = it.sc / zoom
 
 func _make_party() -> void:
 	for id in PARTY_ORDER:
@@ -376,6 +716,8 @@ func _process(dt: float) -> void:
 	var look := Vector2(player.face * 40.0, 0) if player.moving else Vector2.ZERO
 	_cam.position = player.pos * TS + look
 	_ambient.position = _cam.get_screen_center_position()
+	_update_foreground()
+	_update_trunks(dt)
 	_overlay.queue_redraw()
 	_update_zone(false)
 	# Summen naher Wespen
@@ -417,7 +759,7 @@ func _update(dt: float) -> void:
 	_move_player(dt)
 	var p: Vector2 = player.pos
 	for b in BUILDINGS + SPOTS:
-		var d := p.distance_to(Vector2(b.door) + Vector2(0.5, 0.5))
+		var d := p.distance_to(door_of(b))
 		if player.lock == b.kind:
 			if d > 1.6:
 				player.lock = ""
@@ -701,29 +1043,85 @@ func _draw_ground() -> void:
 			var a := 0.5 * (1.0 - k / 12.0)
 			c.draw_rect(Rect2(bx * TS - 6 * (k + 1), y0, 6, y1 - y0), Color(0.2, 0.2, 0.25, a * 0.35))
 			c.draw_rect(Rect2(bx * TS + 6 * k, y0, 6, y1 - y0), Color(0.1, 0.1, 0.15, a * 0.35))
-	# Pfade (weich)
-	var sand := Color("#ead9b0")
-	for x in range(1, 21):
-		for y in [14, 15]:
-			_soft_blob(c, Vector2(x + 0.5, y + 0.5) * TS, 30.0, sand)
-	for dx in [4, 9, 14]:
-		for y in range(13, 17):
-			_soft_blob(c, Vector2(dx + 0.5, y + 0.5) * TS, 26.0, sand)
-	for x in range(20, 86):
+	_draw_village(c)
+	for x in range(22, 86):
 		var yy := 20.0 + sin(x * 0.35) * 0.9
 		var col := Color(0.85, 0.78, 0.6, 0.35) if x < 52 else (Color(0.75, 0.8, 0.9, 0.3) if x < 74 else Color(0.5, 0.25, 0.6, 0.3))
 		_soft_blob(c, Vector2(x + 0.5, yy + 0.5) * TS, 34.0, col)
-	# Teich
-	var pond := Rect2(15 * TS, 22 * TS, 5 * TS, 5 * TS)
-	c.draw_texture_rect(UI.radial_tex(), pond.grow(30), false, Color(0.3, 0.45, 0.3, 0.35))
-	for k in 3:
-		c.draw_circle(pond.get_center(), pond.size.x * (0.62 - k * 0.04), Color("#8fc4dc").lerp(Color("#b8dcec"), k * 0.4))
 	for i in 30:
 		var p := Vector2(hashf(i, 1, 2), hashf(i, 2, 3)) * Vector2(MW * TS, (BAND1 - BAND0) * TS) + Vector2(0, BAND0 * TS)
 		var zx := zone_of(int(p.x / TS))
 		if zx == "V" or zx == "A":
 			c.draw_circle(p, 3, Color(1, 1, 1, 0.5))
 			c.draw_circle(p + Vector2(5, 2), 2.5, Color(1, 0.9, 0.5, 0.6))
+
+## Dorfboden: Trampelpfade aus Erde, kleiner Platz am Brunnen, Lichtflecken und Kronenschatten, Teich mit Steg.
+func _draw_village(c: CanvasItem) -> void:
+	# Kronenschatten der Riesenbäume und Lichtflecken, die durchs Laub fallen
+	for g in GIANTS:
+		_soft_blob(c, (g[1] + Vector2(0, -0.5)) * TS, 150.0, Color(0.16, 0.26, 0.1, 0.16))
+	for i in 26:
+		var p := Vector2(1.0 + hashf(i, 1, 31) * 21.0, BAND0 + 1.0 + hashf(i, 2, 31) * 22.0)
+		if hashf(i, 3, 31) < 0.5:
+			_soft_blob(c, p * TS, 70.0 + hashf(i, 4, 31) * 90.0, Color(0.2, 0.3, 0.12, 0.08))
+		else:
+			_soft_blob(c, p * TS, 40.0 + hashf(i, 4, 31) * 50.0, Color(1.0, 0.95, 0.7, 0.12))
+	# Pfade: ausgetretener Rand, Erde, heller Mittelstreifen
+	var plaza_pts := []
+	for i in 30:
+		var a := TAU * i / 30.0
+		var q := PLAZA + Vector2(cos(a), sin(a)) * PLAZA_R * 0.55 * (1.0 + 0.1 * sin(a * 3.0))
+		plaza_pts.append(Vector3(q.x, q.y, PLAZA_R * 0.5))
+	var all: Array = _trail_pts + plaza_pts
+	for q in all:
+		c.draw_circle(Vector2(q.x, q.y) * TS, q.z * TS + 5.0, Color("#cfcb98"))
+	for q in all:
+		c.draw_circle(Vector2(q.x, q.y) * TS, q.z * TS, Color("#ddd0a8"))
+	for q in all:
+		c.draw_circle(Vector2(q.x, q.y) * TS + Vector2(0, -1), q.z * TS * 0.45, Color("#e4d9b8"))
+	# Kiesel
+	for i in range(0, all.size(), 3):
+		var q: Vector3 = all[i]
+		var h := hashf(i, 1, 32)
+		var ang := hashf(i, 2, 32) * TAU
+		var pp := Vector2(q.x, q.y) * TS + Vector2(cos(ang), sin(ang)) * q.z * TS * (0.3 + h * 0.6)
+		if h < 0.35:
+			c.draw_circle(pp, 2.0 + h * 5.0, Color("#b9a47c"))
+			c.draw_circle(pp + Vector2(-0.8, -0.8), 1.0 + h * 3.0, Color("#d8c8a4"))
+	# Teich
+	c.draw_colored_polygon(_pond_poly(1.12), Color(0.36, 0.5, 0.3, 0.55))
+	c.draw_colored_polygon(_pond_poly(1.0), Color("#5f9db5"))
+	c.draw_colored_polygon(_pond_poly(0.86), Color("#79b6c9"))
+	c.draw_colored_polygon(_pond_poly(0.6), Color("#93c9d8"))
+	# Steg
+	var j := Rect2((POND.x - 0.45) * TS, (POND.y + 0.6) * TS, 0.9 * TS, 1.9 * TS)
+	c.draw_rect(Rect2(j.position + Vector2(3, 5), j.size), Color(0.1, 0.15, 0.2, 0.3))
+	c.draw_rect(j, Color("#a77b4f"))
+	for k in 7:
+		var yy := j.position.y + k * j.size.y / 7.0
+		c.draw_line(Vector2(j.position.x, yy), Vector2(j.end.x, yy), Color("#6e4c2e"), 2.0)
+	for pp in [j.position, Vector2(j.end.x - 6, j.position.y)]:
+		c.draw_rect(Rect2(pp + Vector2(0, -8), Vector2(6, 10)), Color("#5a3d24"))
+	var lily: Texture2D = Data.tex("deco_lily")
+	if lily:
+		for lp in LILIES:
+			var w := 46.0
+			var h := w * lily.get_height() / lily.get_width()
+			c.draw_texture_rect(lily, Rect2((POND + lp) * TS - Vector2(w, h) / 2.0, Vector2(w, h)), false)
+
+func _wobbly_rect(r: Rect2) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for i in 4:
+		var a: Vector2 = corners[i]
+		var b: Vector2 = corners[(i + 1) % 4]
+		var n := maxi(2, int(a.distance_to(b) / 22.0))
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			var nrm := (b - a).orthogonal().normalized()
+			p += nrm * (sin(p.x * 0.09 + p.y * 0.05) * 3.5 + sin(p.x * 0.031 - p.y * 0.07) * 2.5)
+			pts.append(p)
+	return pts
 
 func _soft_blob(c: CanvasItem, p: Vector2, r: float, col: Color) -> void:
 	c.draw_texture_rect(UI.radial_tex(), Rect2(p - Vector2(r, r) * 1.3, Vector2(r, r) * 2.6), false, col)
@@ -733,7 +1131,7 @@ func _draw_overlay() -> void:
 	var f := UI.font_head()
 	var t: float = player.t
 	# Teich-Wellen
-	var pc := Vector2(17.5, 24.5) * TS
+	var pc := POND * TS
 	for k in 3:
 		var ph := fmod(t * 0.4 + k / 3.0, 1.0)
 		c.draw_arc(pc + Vector2(sin(k * 2.0) * 40, cos(k * 3.0) * 30), 8 + ph * 40, 0, TAU, 32, Color(1, 1, 1, 0.4 * (1 - ph)), 2.0, true)
@@ -747,14 +1145,17 @@ func _draw_overlay() -> void:
 			c.draw_line(Vector2(GATEX * TS + 4, yy), Vector2(GATEX * TS + TS - 4, yy), Color(1, 1, 1, 0.6), 2.0)
 	# Gebäudenamen + Türhinweis
 	for b in BUILDINGS:
-		var p := Vector2((b.x + b.w / 2.0) * TS, b.y * TS - 30)
-		_outlined_text(c, f, p, b.name, 18, UI.INK, Color(1, 1, 1, 0.85))
-		var door := (Vector2(b.door) + Vector2(0.5, 0.5))
-		if player.pos.distance_to(door) < 3.0:
+		var door := door_of(b)
+		var near_d: float = player.pos.distance_to(door)
+		if near_d < 4.5:
+			var p: Vector2 = b.pos * TS - Vector2(0, minf(b.get("hgt", 150.0), 190.0) + 6.0)
+			var a := clampf((4.5 - near_d) / 1.5, 0.0, 1.0)
+			_outlined_text(c, f, p, b.name, 18, Color(UI.INK, a), Color(1, 1, 1, 0.85 * a))
+		if near_d < 3.0:
 			var bob := sin(t * 5.0) * 4.0
 			_outlined_text(c, f, door * TS + Vector2(0, -26 + bob), "▼", 22, UI.GOLD, Color(0.2, 0.15, 0.05, 0.8))
 	for b in SPOTS:
-		var door := (Vector2(b.door) + Vector2(0.5, 0.5))
+		var door := door_of(b)
 		if player.pos.distance_to(door) < 3.0:
 			var bob := sin(t * 5.0) * 4.0
 			_outlined_text(c, f, door * TS + Vector2(0, -50), b.name, 16, UI.INK, Color(1, 1, 1, 0.85))

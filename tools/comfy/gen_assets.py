@@ -81,6 +81,17 @@ JEWEL_COLORS = [
     ("opal", "Turquoise opal: bevels in deep teal, the glowing core in bright aqua with a pale light swirl shimmering in soft pink, violet and gold."),
 ]
 
+STYLE_BLD = (
+    "Soft children's book watercolor illustration, warm cozy pastel colors, gentle paper texture, delicate thin ink outline. "
+    "A single small storybook village building seen from the front and slightly above, the front door clearly visible at the bottom center facing the viewer, "
+    "standing on a small patch of grass. Centered, small in frame with generous empty margin. "
+    "Isolated on a perfectly plain flat pure white background, no other buildings, no scenery, no text."
+)
+STYLE_FG = (
+    "Soft children's book watercolor illustration, rich lush greens, gentle paper texture, delicate thin ink outline. "
+    "Seen from below, as if very close to the viewer. Centered, filling most of the frame. "
+    "Isolated on a perfectly plain flat pure white background, no trunk base, no ground, no scenery, no text."
+)
 STYLE_BG = ("Soft painterly watercolor illustration in a children's book style, gentle paper texture, warm cozy atmosphere, "
             "no characters, no text.")
 STYLE_TEX = ("Seamless tileable top-down texture, flat even lighting, soft watercolor painting on paper, "
@@ -197,6 +208,49 @@ ASSETS = {
     "bg_forest": (STYLE_BG, "A peaceful forest clearing in the morning, tall tree trunks in the background, soft light rays, mossy ground with ferns "
                   "in the lower third, the center of the picture calm and uncluttered.", 4107, (1472, 832)),
     "tex_rock": (STYLE_TEX, "Cross-section of layered grey-brown sedimentary rock with fine wavy strata lines and tiny pebbles, side view.", 4205),
+    # Dorf: ein Haus pro Minispiel (einzelne Bilder, damit sie später aufgewertet werden können)
+    "house_home": (STYLE_BLD, "A cozy round cottage home with buttery yellow plaster walls, a thick golden thatched straw roof, a round green door, flower boxes under the windows, a little smoking chimney.", 3901),
+    "house_grind": (STYLE_BLD, "A gem cutter's workshop with pale blue walls and a slate blue roof, a large round stone grinding wheel next to the door and a hanging sign shaped like a sparkling gemstone, crystal jars in the window.", 3902),
+    "house_forge": (STYLE_BLD, "A sturdy blacksmith forge with peach stone walls and a terracotta tile roof, a glowing orange hearth visible through a wide window, an iron anvil in front of the door, a tall stone chimney with smoke.", 3903),
+    "house_foundry": (STYLE_BLD, "A small metal foundry with soot-darkened red brick walls and a green copper roof, a tall brick chimney, a glowing crucible and sand casting molds by the door.", 3904),
+    "house_kiln": (STYLE_BLD, "A charcoal burner's wooden hut with a mossy roof, a round dome-shaped clay kiln beside it glowing with orange embers, a big leather bellows by the door, stacked firewood.", 3905),
+    "house_quench": (STYLE_BLD, "A small grey stone water house with a big wooden water wheel on its side, a large wooden barrel full of water by the door, blue painted shutters.", 3906),
+    "house_rune": (STYLE_BLD, "A narrow little round stone tower of a rune carver with a pointed violet roof, glowing pale blue rune symbols carved on stone tablets leaning by the door, a round window.", 3907),
+    "house_shed": (STYLE_BLD, "An open wooden ore storage barn with a red roof, small mining carts and baskets full of grey, silver and yellow ore stones in front, a pickaxe leaning on the wall.", 3908),
+    "house_lock": (STYLE_BLD, "A tiny locksmith's shop with mint green walls and a dark grey roof, a big golden key hanging as a shop sign above the door, small treasure chests and padlocks in the window.", 3909),
+    "house_herb": (STYLE_BLD, "A crooked little herbalist's potion cottage with a mossy green roof, bundles of drying herbs hanging under the eaves, a bubbling black cauldron by the door, colorful potion bottles in the window, mushrooms around it.", 3910),
+    "house_fishhut": (STYLE_BLD, "A tiny wooden fisherman's hut on short stilts with a reed roof, fishing rods and a net hanging on the wall, a small barrel by the door.", 3911),
+    "deco_well": (STYLE_PROP, "A round stone village well with a small wooden roof and a wooden bucket.", 3921),
+    "deco_lantern": (STYLE_PROP, "A slim wooden lamp post with a warm softly glowing lantern hanging from it.", 3922),
+    "deco_bench": (STYLE_PROP, "A small wooden garden bench.", 3923),
+    "deco_flowers": (STYLE_PROP, "A small low round clump of colorful wildflowers, pink, yellow and white.", 3924),
+    "deco_fence": (STYLE_PROP, "A short section of a low rustic wooden picket fence, three posts long.", 3925),
+    "deco_barrels": (STYLE_PROP, "Two wooden barrels and a small wooden crate standing together.", 3926),
+    "deco_bush": (STYLE_PROP, "A round fluffy green bush with a few tiny white flowers.", 3927),
+    "deco_sign": (STYLE_PROP, "A wooden village signpost with two blank arrow-shaped boards.", 3928),
+    "deco_lily": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen from directly above"), "Three floating round green water lily pads and one small pink water lily flower.", 3929),
+    "deco_reeds": (STYLE_PROP, "A clump of tall green reeds with brown cattails.", 3930),
+    "deco_cart": (STYLE_PROP, "A small wooden hand cart loaded with a few logs.", 3931),
+    # Waldsiedlung: Baumstamm-Haus, Höhle, Riesenstämme (Krone außerhalb des Bildes), viel Gebüsch
+    "house_trunk": (STYLE_BLD.replace("standing on a small patch of grass", "only the lower part of the trunk shown, the trunk continues straight up and is cut off by the top edge of the picture"),
+                    "A huge ancient hollow tree trunk turned into a cozy animal home, a round green wooden door between big mossy roots at the base, two small round windows with warm light higher up the bark, a tiny lantern and a little wooden step, ivy on the bark, no leaves, no canopy.", 3961, (832, 1216)),
+    "house_cave": (STYLE_BLD.replace("A single small storybook village building", "A single small storybook dwelling"),
+                   "A cozy cave home dug into a big rounded mossy grey boulder hill, an arched wooden door frame set into the rock with a round wooden door, a hanging lantern, a small mine cart with ore beside the entrance, ferns and grass tufts on top of the rock.", 3962),
+    "trunk_giant_a": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen from the side"), "The lower part of a gigantic ancient tree trunk with huge gnarled spreading roots, thick brown mossy bark, a little ivy, the trunk goes straight up and is cut off by the top edge of the picture, no branches, no leaves.", 3963, (832, 1216)),
+    "trunk_giant_b": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen from the side"), "The lower part of an enormous old beech tree trunk, smooth grey-brown bark with patches of green moss, wide roots gripping the ground, a small mushroom cluster at the roots, the trunk goes straight up and is cut off by the top edge of the picture, no branches, no leaves.", 3964, (832, 1216)),
+    "deco_bush_b": (STYLE_PROP, "A wide low dense dark green shrub with small leaves.", 3965),
+    "deco_bush_c": (STYLE_PROP, "A tall rounded leafy light green bush, slightly uneven and wild.", 3966),
+    "deco_fern": (STYLE_PROP, "A lush clump of green forest ferns with arching fronds.", 3967),
+    "deco_berry": (STYLE_PROP, "A small round bush with dark green leaves and clusters of red berries.", 3968),
+    "deco_mushrooms": (STYLE_PROP, "A small cluster of three cute forest mushrooms with red and cream caps in a tuft of moss.", 3969),
+    "deco_stump": (STYLE_PROP, "An old cut tree stump with visible roots and a little moss on top.", 3970),
+    "deco_log": (STYLE_PROP, "A fallen mossy log lying on its side with a small fern growing beside it.", 3971),
+    "deco_rockmoss": (STYLE_PROP, "A small cluster of rounded grey stones covered with soft green moss.", 3972),
+    "deco_grass": (STYLE_PROP, "A tuft of tall wild meadow grass with a few tiny blue flowers.", 3973),
+    "fg_branch_a": (STYLE_FG, "A large lush leafy tree branch hanging down diagonally, dense layered green leaves in several shades.", 3941),
+    "fg_branch_b": (STYLE_FG, "A big dense cluster of overlapping large green and yellow-green tree leaves, like the edge of a tree canopy.", 3942),
+    "fg_branch_c": (STYLE_FG, "A leafy oak twig with many leaves, some green, a few turning golden.", 3943),
+    "tex_cobble": (STYLE_TEX, "A cobblestone path of rounded warm beige, sand and light grey pebbles tightly packed, with a little moss between the stones.", 4206),
     "bg_forge": (STYLE_BG, "Interior of a cozy village blacksmith forge at evening, a glowing stone hearth with orange embers on the far left, "
                  "tongs and hammers hanging on the wall, a heavy dark wooden workbench in the lower foreground, warm orange firelight, "
                  "soft dark vignette edges, the center of the picture calm, dark and uncluttered.", 4102, (1472, 832)),

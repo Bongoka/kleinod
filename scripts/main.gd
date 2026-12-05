@@ -120,7 +120,7 @@ func _hint_text() -> String:
 		if it.socket >= 0:
 			socketed = true
 	if Game.s.gems.is_empty():
-		return "Ziel: Geh in die Schleiferei (Mitte im Dorf) und schleife einen Edelstein."
+		return "Ziel: Geh in die Schleiferei (oben rechts im Dorf, mit dem Schleifstein) und schleife einen Edelstein."
 	if not socketed:
 		return "Ziel: Setze den Stein im Heim (oder über „Helden“) in Waffe oder Rüstung ein."
 	if not Game.s.flags.get("boss1", false):
@@ -136,9 +136,20 @@ func _open_building(kind: String) -> void:
 		"home": _panel_home()
 		"forge": _panel_forge()
 		"pond": _open_mini("angeln", _close)
+		_:
+			if not Minis.by_id(kind).is_empty():
+				world.active = false
+				_open_mini(kind, _close)
 
+## Schmiede: Äxte schmieden, Schwert schmieden, und die Übersicht aller Proben.
 func _panel_forge() -> void:
-	_panel_workshop()
+	var sh := UI.sheet("Schmiede", _close, 640.0)
+	var body: VBoxContainer = sh.body
+	body.add_child(_axe_card())
+	body.add_child(UI.button("Schwert schmieden", _open_mini.bind("schmieden", _panel_forge), "good", 18))
+	body.add_child(UI.label("Jede Werkstatt im Dorf hat ihr eigenes Haus. Hier kannst du alle Proben auch direkt üben:", 14, UI.SOFT, true))
+	body.add_child(UI.button("Alle Werkstatt-Proben", _panel_workshop, "alt", 15))
+	_show(sh.root)
 
 ## Alle Werkstatt-Minispiele mit Bestwerten je Stufe.
 func _panel_workshop() -> void:
