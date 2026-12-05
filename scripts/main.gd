@@ -36,6 +36,7 @@ func _ready() -> void:
 	var row := UI.hbox(8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(UI.button("Helden", _panel_home, "good", 16))
+	row.add_child(UI.button("Werkstatt", _panel_workshop, "good", 16))
 	var mats_panel := _pill()
 	_mats = UI.label("", 14)
 	_mats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -135,9 +136,43 @@ func _open_building(kind: String) -> void:
 		"forge": _panel_forge()
 
 func _panel_forge() -> void:
-	var sh := UI.sheet("Schmiede", _close)
-	sh.body.add_child(UI.label("Die Schmiede (Waffen und Rüstungen hämmern) kommt im nächsten Schritt. Deine Helden tragen vorerst eine einfache Eisen-Ausrüstung mit je einer Fassung für einen Stein.", 16, UI.SOFT, true))
+	_panel_workshop()
+
+## Alle Werkstatt-Minispiele mit Bestwerten je Stufe.
+func _panel_workshop() -> void:
+	var sh := UI.sheet("Werkstatt", _close, 760.0)
+	var body: VBoxContainer = sh.body
+	body.add_child(UI.label("Schnelle Handwerks-Proben. Jede hat drei Stufen und merkt sich deine Bestwerte. Im Spiel: R = sofort nochmal, Esc = zurück.", 14, UI.SOFT, true))
+	for m in Minis.LIST:
+		var card := UI.card()
+		var row := UI.hbox()
+		row.add_child(UI.tex_rect(Data.tex(m.icon), Vector2(64, 56)))
+		var info := UI.vbox(0)
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_child(UI.label(m.name, 19))
+		info.add_child(UI.label(m.skill, 13, UI.SOFT, true))
+		if m.script != "":
+			var bests := []
+			for t in [1, 2, 3]:
+				var b := Game.mini_best(m.id, t)
+				bests.append("–" if b < 0.0 else "%d%%" % roundi(b * 100.0))
+			info.add_child(UI.label("Bestwerte: " + " · ".join(bests), 13, UI.INK, true))
+		row.add_child(info)
+		var btn := UI.button("Spielen", _open_mini.bind(m.id))
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(btn)
+		card.add_child(row)
+		body.add_child(card)
 	_show(sh.root)
+
+func _open_mini(id: String) -> void:
+	var m := Minis.by_id(id)
+	if m.script == "":
+		_panel_grind()
+		return
+	var mg: MiniGame = load(m.script).new()
+	mg.closed.connect(_panel_workshop)
+	_show(mg)
 
 func _panel_grind() -> void:
 	var sh := UI.sheet("Schleiferei", _close)

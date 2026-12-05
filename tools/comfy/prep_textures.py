@@ -29,3 +29,4 @@ for n in ["grass", "cave", "nest"]:
     seamless(Image.open(latest("tex_" + n))).save(os.path.join(ROOT, "tex", n + ".png"))
 Image.open(latest("bg_workshop")).convert("RGB").save(os.path.join(ROOT, "bg", "workshop.jpg"), quality=90)
 print("ok")
+Image.open(latest("bg_forge")).convert("RGB").save(os.path.join(ROOT, "bg", "forge.jpg"), quality=90)

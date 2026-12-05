@@ -3,7 +3,17 @@ extends Node
 ## Sfx.play("perfect", 1.2)  -> einmaliger Effekt (pitch optional)
 ## Sfx.loop("grind_loop", volume_db, pitch) -> Dauerton steuern, Sfx.stop_loop("grind_loop")
 
-const LOOPS := ["grind_loop", "wheel_hum", "buzz_loop", "music_village", "music_battle"]
+const LOOPS := ["grind_loop", "wheel_hum", "buzz_loop", "music_village", "music_battle",
+	"forge_90", "forge_112", "forge_136", "pour_loop", "fire_loop", "engrave_loop"]
+
+## Klang als Stream (z. B. für einen eigenen Player mit genauer Taktung).
+func stream(name: String) -> AudioStream:
+	return _stream(name)
+
+## Musik ausblenden (Minispiele mit eigener Takt-Spur).
+func music_off() -> void:
+	_music_name = ""
+	create_tween().tween_property(_music, "volume_db", -40.0, 0.3)
 
 var _streams := {}
 var _pool: Array[AudioStreamPlayer] = []

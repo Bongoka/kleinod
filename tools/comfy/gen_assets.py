@@ -124,6 +124,28 @@ ASSETS = {
     # Schaustücke: gem_<form>_<farbe>, Seed 7000 + 10*Form + Farbe (+ Nachbesserung aus JEWEL_REROLL)
 **{"gem_%s_%s" % (sk, ck): (STYLE_JEWEL, "A single %s. %s" % (sd, cd), 7000 + 10 * si + ci)
    for si, (sk, sd) in enumerate(JEWEL_SHAPES) for ci, (ck, cd) in enumerate(JEWEL_COLORS)},
+    # Werkstatt-Minispiele (Schmiede, Gießerei, Esse, Gravur, Erz sortieren)
+    "obj_anvil": (STYLE_PROP, "A heavy dark iron blacksmith anvil with a horn on the right, standing on a short thick wooden stump, side view.", 3401),
+    "obj_blade": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly from the side, flat"),
+                  "A single broad flat double-edged sword blade without hilt, wide like a leaf blade, about one sixth as tall as it is long, "
+                  "glowing orange-red hot freshly forged metal with bright yellow glowing patches and a darker central fuller groove, "
+                  "lying perfectly horizontal, the pointed tip on the right, a short bare tang on the left, filling the width of the frame.", 3412, (1024, 512)),
+    "obj_hammer": (STYLE_PROP, "A blacksmith's forging hammer with a heavy dark iron head and a worn light wooden handle, side view, the head at the top.", 3403),
+    "obj_crucible": (STYLE_PROP, "A dark iron foundry crucible pot with a small pouring spout on the right and two side handles, "
+                     "filled to the brim with glowing bright orange molten metal, side view.", 3404),
+    "obj_bellows": (STYLE_PROP, "A big classic blacksmith hand bellows shaped like a wide pear: two dark brown wooden boards, pleated dark leather between them, "
+                    "two wooden handles at the back on the left and a long brass nozzle pointing right, strong colors, side view.", 3415),
+    "obj_tablet": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly straight from the front, flat"),
+                   "A single blank flat smooth dark blue-grey slate stone tablet, wide rectangle with slightly rounded worn corners, "
+                   "nothing carved or written on it, filling most of the frame.", 3406, (1024, 768)),
+    "ore_eisen": (STYLE_PROP, "A single chunk of raw iron ore, dark grey rock with rusty red-brown streaks.", 3501),
+    "ore_silber": (STYLE_PROP, "A single chunk of raw silver ore, pale grey rock with shiny bright silver-white metallic veins.", 3502),
+    "ore_mond": (STYLE_PROP, "A single chunk of magical moon metal ore, pale cream rock with glowing soft golden crescent-shaped veins.", 3503),
+    "ore_kohle": (STYLE_PROP, "A single lump of glossy black coal with sharp shiny facets.", 3504),
+    "ore_stein": (STYLE_PROP, "A single chunk of worthless rubble, rough angular dull brown-beige sandstone rock with dirt and cracks.", 3515),
+    "bg_forge": (STYLE_BG, "Interior of a cozy village blacksmith forge at evening, a glowing stone hearth with orange embers on the far left, "
+                 "tongs and hammers hanging on the wall, a heavy dark wooden workbench in the lower foreground, warm orange firelight, "
+                 "soft dark vignette edges, the center of the picture calm, dark and uncluttered.", 4102, (1472, 832)),
     # Hintergründe / Texturen (ohne Freistellen)
     "bg_workshop": (STYLE_BG, "Interior of a cozy gem cutter's workshop at evening, a sturdy wooden workbench in the lower foreground, warm candle and lantern light, "
                     "shelves with glass jars of colorful raw gemstones, hanging tools, soft dark vignette edges, the center of the picture calm and uncluttered.", 4101, (1472, 832)),

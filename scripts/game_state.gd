@@ -119,6 +119,47 @@ func socket_gem(item: Dictionary, gem_id: int) -> void:
 	item.socket = gem_id
 	save()
 
+## Güte einer geschmiedeten Waffe aus dem Ergebnis des Rhythmus-Schmiedens (0..1).
+## Die Grundausrüstung hat 60 %; das entspricht etwa 43 % Treffsicherheit.
+func forge_quality(score: float) -> float:
+	return clampf(0.3 + 0.7 * score, 0.3, 1.0)
+
+## Neue Waffe für einen Helden. Der Stein aus der alten Waffe wandert mit, die alte Waffe verschwindet.
+func forge_weapon(hero_id: String, metal: String, cost: int, q: float) -> void:
+	s.mats[metal] = int(s.mats[metal]) - cost
+	var def := Data.hero_def(hero_id)
+	var old := item_by_id(int(s.equip[hero_id].weapon))
+	var w := _new_item("weapon", def.weapon, metal, q)
+	if not old.is_empty():
+		w.socket = int(old.socket)
+		s.items.erase(old)
+	s.equip[hero_id].weapon = w.id
+	s.crafts = int(s.crafts) + 1
+	save()
+
+# ---------------------------------------------------------------- Werkstatt-Minispiele
+## Bestwert (0..1) eines Minispiels auf einer Stufe, -1 = noch nie gespielt.
+func mini_best(id: String, t: int) -> float:
+	return float(s.get("mini_best", {}).get("%s_%d" % [id, t], -1.0))
+
+## Die letzten Ergebnisse (ältestes zuerst, höchstens 8).
+func mini_hist(id: String, t: int) -> Array:
+	return s.get("mini_hist", {}).get("%s_%d" % [id, t], [])
+
+func mini_record(id: String, t: int, score: float) -> void:
+	var key := "%s_%d" % [id, t]
+	if not s.has("mini_best"):
+		s.mini_best = {}
+	if not s.has("mini_hist"):
+		s.mini_hist = {}
+	s.mini_best[key] = maxf(score, mini_best(id, t))
+	var h: Array = s.mini_hist.get(key, [])
+	h.append(snappedf(score, 0.001))
+	while h.size() > 8:
+		h.pop_front()
+	s.mini_hist[key] = h
+	save()
+
 func save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:

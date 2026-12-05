@@ -214,7 +214,74 @@ def main():
     music = music[:n]
     music[:len(tail)] += tail
     save("music_battle", music, 0.5, fade_out=False)
+    werkstatt()
     print("ok", sorted(os.listdir(OUT)))
+
+
+def anvil_hit(freq=880.0, dur=0.9, bright=1.0):
+    """Amboss: unharmonische Metall-Teiltöne plus kurzer dumpfer Schlag."""
+    t = t_axis(dur)
+    y = np.zeros_like(t)
+    for m, a, d in ((1.0, 1.0, 5.0), (2.32, 0.6 * bright, 7.0), (3.87, 0.4 * bright, 10.0), (5.4, 0.25 * bright, 14.0), (7.1, 0.15 * bright, 20.0)):
+        y += a * sine(freq * m, t) * np.exp(-t * d)
+    thump = sine(90, t) * np.exp(-t * 30) * 0.9
+    noise = band_noise(len(t), 2000, 9000, False) * np.exp(-t * 80) * 0.6
+    return (y * 0.6 + thump + noise) * np.minimum(1, t / 0.0008)
+
+
+def kick(dur=0.3):
+    tt = t_axis(dur)
+    return np.sin(2 * np.pi * np.cumsum(110 * np.exp(-tt * 28) + 42) / SR) * np.exp(-tt * 12)
+
+
+def forge_track(name, bpm, bars=8):
+    """Takt-Spur für das Schmieden: Pauke auf 1 und 3, Schellen auf Achteln, Bass-Ostinato in Moll. Nahtlos."""
+    beat = 60 / bpm
+    dur = bars * 4 * beat
+    music = np.zeros(int(SR * dur) + SR * 2)
+    chords = [(45, 52), (45, 52), (41, 48), (43, 50), (45, 52), (45, 52), (40, 47), (40, 47)]  # A A F G A A E E
+    for b in range(bars):
+        root = chords[b % len(chords)]
+        for k in range(8):
+            o = int(SR * (b * 4 * beat + k * beat / 2))
+            hat = band_noise(int(SR * 0.05), 6000, 12000, False) * env(int(SR * 0.05), 0.0005, 0.02) * (0.22 if k % 2 else 0.12)
+            music[o:o + len(hat)] += hat
+            s = pluck(note(root[k % 2] - (0 if k % 4 < 2 else 12) + 12), beat * 0.45, 0.7) * 0.22
+            music[o:o + len(s)] += s
+        for k in (0, 2):
+            o = int(SR * (b * 4 * beat + k * beat))
+            kk = kick()
+            music[o:o + len(kk)] += kk * 0.55
+        o = int(SR * b * 4 * beat)
+        dr = (sine(note(root[0] - 12), t_axis(4 * beat)) + 0.4 * sine(note(root[1] - 12), t_axis(4 * beat))) * env(int(SR * 4 * beat), 0.2, 4 * beat, 1.0) * 0.14
+        music[o:o + len(dr)] += dr
+    n = int(SR * dur)
+    tail = music[n:]
+    music = music[:n]
+    music[:len(tail)] += tail
+    save(name, music, 0.5, fade_out=False)
+
+
+def werkstatt():
+    """Klänge der Werkstatt-Minispiele."""
+    save("anvil", anvil_hit(880), 0.85)
+    save("anvil_dull", anvil_hit(300, 0.35, 0.2) * np.exp(-t_axis(0.35) * 6), 0.7)
+    for bpm in (90, 112, 136):
+        forge_track("forge_%d" % bpm, bpm)
+    n = SR * 2
+    t = np.arange(n) / SR
+    pour = band_noise(n, 150, 900) * (0.8 + 0.2 * np.sin(2 * np.pi * 7 * t)) + 0.4 * band_noise(n, 2000, 6000) * (rng.random(n) > 0.97)
+    save("pour_loop", pour, 0.6, fade_out=False)
+    fire = band_noise(n, 80, 600) * 0.8 + 0.5 * band_noise(n, 1500, 5000) * (rng.random(n) > 0.995)
+    save("fire_loop", fire, 0.5, fade_out=False)
+    tt = t_axis(0.9)
+    save("sizzle", band_noise(len(tt), 3000, 10000, False) * env(len(tt), 0.01, 0.5, 3), 0.6)
+    tt = t_axis(0.35)
+    save("puff", band_noise(len(tt), 200, 1800, False) * np.sin(np.pi * tt / 0.35) ** 2, 0.6)
+    scratch = band_noise(n, 2500, 8000) * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 11 * t)))
+    save("engrave_loop", scratch, 0.45, fade_out=False)
+    tt = t_axis(0.25)
+    save("thud", sine(140, tt) * np.exp(-tt * 25) + 0.5 * band_noise(len(tt), 300, 2500, False) * np.exp(-tt * 40), 0.7)
 
 
 if __name__ == "__main__":
