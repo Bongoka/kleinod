@@ -68,7 +68,7 @@ func _ready() -> void:
 	while eng.done == "" and t < 40.0 and is_instance_valid(view):
 		for i in 4:
 			var h = eng.heroes[i]
-			if not h.dead and h.cmd.t == "idle" and h.def.role != "Heilerin":
+			if not h.dead and h.cmd.t == "idle" and h.def.role != "Heiler":
 				var e = eng.alive_enemies()
 				if not e.is_empty():
 					view.b.cmd_attack(i, e[0])

@@ -90,18 +90,18 @@ const WEAPONS := {
 
 # ---------------------------------------------------------------- Helden
 const HERO_DEFS := [
-	{"id": "baer", "name": "Bero", "role": "Tank", "hp": 700.0, "atk": 14.0, "spd": 1.3, "range": 10.0, "r": 15.0, "speed": 70.0,
+	{"id": "baer", "name": "Holger", "role": "Tank", "hp": 700.0, "atk": 14.0, "spd": 1.3, "range": 10.0, "r": 15.0, "speed": 70.0,
 	 "tex": "baer_full", "weapon": "hammer",
-	 "ab": [{"id": "spott", "name": "Spott", "cd": 14.0, "tip": "Zieht alle Gegner in der Nähe auf Bero"},
-			{"id": "erdstoss", "name": "Erdstoß", "cd": 10.0, "tip": "Flächenschaden um Bero"}]},
-	{"id": "otter", "name": "Finn", "role": "Nahkämpfer", "hp": 420.0, "atk": 24.0, "spd": 1.0, "range": 10.0, "r": 12.0, "speed": 88.0,
+	 "ab": [{"id": "spott", "name": "Spott", "cd": 14.0, "tip": "Zieht alle Gegner in der Nähe auf Holger"},
+			{"id": "erdstoss", "name": "Erdstoß", "cd": 10.0, "tip": "Flächenschaden um Holger"}]},
+	{"id": "otter", "name": "Kiesel", "role": "Nahkämpfer", "hp": 420.0, "atk": 24.0, "spd": 1.0, "range": 10.0, "r": 12.0, "speed": 88.0,
 	 "tex": "maus_full", "weapon": "schwert",
 	 "ab": [{"id": "wucht", "name": "Wucht", "cd": 8.0, "tip": "Starker Schlag aufs Ziel"},
-			{"id": "wirbel", "name": "Wirbel", "cd": 12.0, "tip": "Flächenschaden um Finn"}]},
+			{"id": "wirbel", "name": "Wirbel", "cd": 12.0, "tip": "Flächenschaden um Kiesel"}]},
 	{"id": "fleder", "name": "Grimm", "role": "Fernkämpfer", "hp": 300.0, "atk": 18.0, "spd": 1.1, "range": 140.0, "r": 11.0, "speed": 80.0,
 	 "tex": "rabe_full", "weapon": "sichel",
 	 "ab": [{"id": "sturm", "name": "Flügelsturm", "cd": 10.0, "tip": "Flächenschaden um das Ziel"}]},
-	{"id": "eule", "name": "Oma Uhu", "role": "Heilerin", "hp": 340.0, "atk": 0.0, "heal": 24.0, "spd": 1.5, "range": 130.0, "r": 12.0, "speed": 70.0,
+	{"id": "eule", "name": "Harald", "role": "Heiler", "hp": 340.0, "atk": 0.0, "heal": 24.0, "spd": 1.5, "range": 130.0, "r": 12.0, "speed": 70.0,
 	 "tex": "eule_full", "weapon": "stab",
 	 "ab": [{"id": "heil", "name": "Heilung", "cd": 5.0, "tip": "Starke Einzelheilung"},
 			{"id": "brise", "name": "Brise", "cd": 16.0, "tip": "Heilt alle Helden in der Nähe"}]},
@@ -124,7 +124,7 @@ func encounter(id: String) -> Dictionary:
 		"kaefer":
 			return {"id": "kaefer", "name": "Panzerkäfer", "kind": "beetle",
 				"desc": "Ein Koloss. Er markiert einen Kreis auf dem Boden und zermalmt alles darin.",
-				"hint": "Zieh Helden aus dem lila Kreis, bevor er zuschlägt. Panzerung und Leben fangen Treffer ab, Spott hält ihn auf Bero.",
+				"hint": "Zieh Helden aus dem lila Kreis, bevor er zuschlägt. Panzerung und Leben fangen Treffer ab, Spott hält ihn auf Holger.",
 				"waves": [[{"name": "Panzerkäfer", "kind": "beetle", "hp": 5200.0, "atk": 24.0, "spd": 2.0, "r": 34.0, "speed": 34.0, "boss": true}]],
 				"abilities": [{"type": "crush", "dmg": 450.0, "every": 8.0, "first": 6.0, "warn": 2.2}],
 				"loot": {"types": ["smaragd", "topas", "rubin"], "grades": [2, 3], "n": 2, "chance": 1.0, "metal": ["silber", 2]}}

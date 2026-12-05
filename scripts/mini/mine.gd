@@ -2,7 +2,7 @@ class_name MineGame
 extends MiniGame
 ## Erz abbauen.
 ## Rechts liegt der Querschnitt eines Vorkommens: Gestein, Erzadern und Edelsteine, die durch den Stein
-## schimmern. Finn steht links mit der Spitzhacke. Halten = ausholen (je länger, desto wuchtiger),
+## schimmern. Kiesel steht links mit der Spitzhacke. Halten = ausholen (je länger, desto wuchtiger),
 ## loslassen = zuschlagen, die Maushöhe bestimmt die Stelle.
 ## Ein wuchtiger Schlag räumt viel Gestein weg, die Erschütterung zerbricht aber Edelsteine in der Nähe.
 ## Leichte Schläge kommen kaum voran, holen aber Steine heil heraus. Beim Ausholen zeigt ein Kreis die
@@ -450,7 +450,7 @@ func _tick(dt: float) -> void:
 		Sfx.loop("hum_loop", -14.0 + _risk_any * 3.0, 0.8 + _risk_any * 0.35)
 	else:
 		Sfx.stop_loop("hum_loop")
-	# Finn rückt mit der Abbaukante vor
+	# Kiesel rückt mit der Abbaukante vor
 	if _impact.x >= 0:
 		var face := _cell_center(_impact).x - CELL * 0.5
 		_hero_x = lerpf(_hero_x, clampf(face - 235.0, 360.0, origin.x - 175.0), minf(1.0, dt * 3.0))

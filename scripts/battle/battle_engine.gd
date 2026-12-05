@@ -225,7 +225,7 @@ func cmd_attack(hi: int, e: Unit) -> void:
 	var h := heroes[hi]
 	if h.dead or e == null or e.dead:
 		return
-	if h.def.role == "Heilerin":
+	if h.def.role == "Heiler":
 		h.cmd = {"t": "move", "p": Vector2(maxf(20.0, e.pos.x - 150.0), e.pos.y)}
 		return
 	h.cmd = {"t": "attack", "target": e}
@@ -234,7 +234,7 @@ func cmd_support(hi: int, tg: Unit) -> void:
 	var h := heroes[hi]
 	if h.dead or tg == null or tg.dead:
 		return
-	if h.def.role != "Heilerin":
+	if h.def.role != "Heiler":
 		h.cmd = {"t": "move", "p": tg.pos + Vector2(-34, 0)}
 		return
 	h.cmd = {"t": "support", "target": tg}
@@ -370,7 +370,7 @@ func _update_hero(h: Unit, dt: float) -> void:
 	if h.queued != "" and h.cd.get(h.queued, 0.0) <= 0:
 		_try_cast(h, h.queued, true)
 	var c: Dictionary = h.cmd
-	var heals: bool = h.def.role == "Heilerin"
+	var heals: bool = h.def.role == "Heiler"
 	match c.t:
 		"move":
 			if h.pos.distance_to(c.p) > 3.0:

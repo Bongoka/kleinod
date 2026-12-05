@@ -2,7 +2,7 @@ class_name BattleView
 extends Control
 ## Kampfbildschirm (Querformat).
 ## Maus: Held anklicken oder 1–4 = auswählen. Vom Helden ziehen ODER Rechtsklick:
-##   auf Gegner = angreifen, auf Boden = laufen, Heilerin auf Held = heilen.
+##   auf Gegner = angreifen, auf Boden = laufen, Heiler auf Held = heilen.
 ## Fähigkeiten: Q / E oder Knöpfe unten. Leertaste = Pause.
 
 signal ended(result: String)
@@ -332,7 +332,7 @@ func _sel_changed() -> void:
 		_ab_row.add_child(btn)
 		_ab_btns.append({"btn": btn, "cdv": cdv, "id": a.id, "cd": a.cd, "name": a.name, "key": keys[idx]})
 		tips.append("%s – %s" % [a.name, a.tip])
-	var extra := " / heilen" if h.def.role == "Heilerin" else ""
+	var extra := " / heilen" if h.def.role == "Heiler" else ""
 	_tip.text = "%s: %s.   Ziehen oder Rechtsklick: angreifen / laufen%s." % [h.def.name, " · ".join(tips), extra]
 
 func _cast(id: String) -> void:
