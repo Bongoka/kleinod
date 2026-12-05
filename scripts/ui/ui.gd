@@ -2,11 +2,12 @@ class_name UI
 ## Bausteine für die Oberfläche (Farben, Schrift, Theme, Knöpfe, Fenster).
 ## Alles im Code gebaut, damit der Prototyp schnell änderbar bleibt.
 
-const PAPER := Color("#f3efe4")
-const CARD := Color("#fbf8f0")
-const INK := Color("#2c3340")
-const SOFT := Color("#7a7f8a")
-const LINE := Color("#ddd5c4")
+const PAPER := Color("#f1e4c6")
+const CARD := Color("#efe0bf")
+const INK := Color("#3a2817")       # braune Tinte
+const SOFT := Color("#7d6a55")
+const LINE := Color("#b9a07a")
+const CREAM := Color("#f3e3c3")     # Schrift auf Holz
 const GOOD := Color("#5aa68b")
 const WARM := Color("#e9b86e")
 const WARM_DARK := Color("#d9902f")
@@ -19,12 +20,14 @@ const NIGHT := Color("#1d1a26")
 static var _font_body: Font
 static var _font_head: Font
 
-## Systemschrift (nichts wird mitgeliefert). Fallback: Godot-Standardschrift.
+## Buchschrift aus dem System (nichts wird mitgeliefert), wie ein Ladenbuch. Fallback: Godot-Standardschrift.
+const SERIF := ["Palatino Linotype", "Book Antiqua", "Georgia", "Times New Roman", "serif"]
+
 static func font_body() -> Font:
 	if _font_body == null:
 		var f := SystemFont.new()
-		f.font_names = PackedStringArray(["Nunito", "Segoe UI", "Arial"])
-		f.font_weight = 600
+		f.font_names = PackedStringArray(SERIF)
+		f.font_weight = 400
 		f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 		_font_body = f
 	return _font_body
@@ -32,10 +35,74 @@ static func font_body() -> Font:
 static func font_head() -> Font:
 	if _font_head == null:
 		var f := SystemFont.new()
-		f.font_names = PackedStringArray(["Fredoka", "Segoe UI Black", "Segoe UI", "Arial"])
-		f.font_weight = 800
+		f.font_names = PackedStringArray(SERIF)
+		f.font_weight = 700
+		f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 		_font_head = f
 	return _font_head
+
+static var _font_italic: Font
+
+static func font_italic() -> Font:
+	if _font_italic == null:
+		var f := SystemFont.new()
+		f.font_names = PackedStringArray(SERIF)
+		f.font_italic = true
+		f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		_font_italic = f
+	return _font_italic
+
+## Pergament als Fläche. margin = wie viel vom Bildrand als Rahmen gilt (klein für schmale Leisten).
+static func parchment_box(margin: float = 60.0, pad: int = 34) -> StyleBox:
+	var tex := Data.tex("ui_parchment")
+	if tex == null:
+		return box(PAPER, 6, LINE, 2, pad, 6)
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = margin
+	sb.texture_margin_right = margin
+	sb.texture_margin_top = margin
+	sb.texture_margin_bottom = margin
+	sb.set_content_margin_all(pad)
+	return sb
+
+## Schlichter Papierzettel (für kleine Flächen, wo Rissränder nur stören würden).
+static func paper_box(pad: int = 8, border: Color = Color(0.23, 0.16, 0.09, 0.3), bw: int = 1) -> StyleBoxFlat:
+	var sb := box(Color(PAPER, 0.94), 3, border, bw, pad, 3)
+	sb.shadow_color = Color(0.1, 0.06, 0.02, 0.25)
+	return sb
+
+## Holzschild als Fläche (Knöpfe).
+static func wood_box(tint: Color = Color(0.62, 0.5, 0.42)) -> StyleBox:
+	var tex := Data.tex("ui_plaque")
+	var sb: StyleBox
+	if tex:
+		var st := StyleBoxTexture.new()
+		st.texture = tex
+		st.texture_margin_left = tex.get_width() * 0.12
+		st.texture_margin_right = tex.get_width() * 0.12
+		st.texture_margin_top = tex.get_height() * 0.2
+		st.texture_margin_bottom = tex.get_height() * 0.2
+		st.modulate_color = tint
+		sb = st
+	else:
+		var sf := StyleBoxFlat.new()
+		sf.bg_color = Color("#6b4630") * tint
+		sf.set_corner_radius_all(5)
+		sb = sf
+	sb.content_margin_left = 22
+	sb.content_margin_right = 22
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 10
+	return sb
+
+## Mit Tinte umrandet, ohne Fläche (zurückhaltende Knöpfe auf Pergament).
+static func ink_box(alpha: float = 0.45) -> StyleBoxFlat:
+	var sb := box(Color(INK, 0.04), 3, Color(INK, alpha), 0, 8)
+	sb.set_border_width_all(1)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	return sb
 
 static func box(bg: Color, radius: int = 14, border: Color = Color(0, 0, 0, 0), bw: int = 0, pad: int = 10, shadow: int = 0) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -52,45 +119,50 @@ static func box(bg: Color, radius: int = 14, border: Color = Color(0, 0, 0, 0), 
 	sb.anti_aliasing = true
 	return sb
 
-## Knopf-Stil: flache Farbe mit "Lippe" unten, beim Drücken flacher.
-static func _btn_box(c: Color, pressed: bool = false) -> StyleBoxFlat:
-	var sb := box(c, 16, c.darkened(0.25), 0, 12)
-	sb.border_width_bottom = 2 if pressed else 5
-	sb.border_color = c.darkened(0.28)
-	sb.content_margin_left = 18
-	sb.content_margin_right = 18
-	return sb
+## Knopf-Stile: Holz (Haupt-Aktion), dunkles Holz, oder nur Tinte auf Pergament ("alt").
+static func _btn_styles(style: String) -> Dictionary:
+	if style == "alt":
+		return {"normal": ink_box(0.45), "hover": ink_box(0.8), "pressed": ink_box(1.0), "disabled": ink_box(0.2), "font": INK}
+	var t := Color(0.62, 0.5, 0.42) if style != "dark" else Color(0.42, 0.32, 0.27)
+	return {"normal": wood_box(t), "hover": wood_box(t * 1.2), "pressed": wood_box(t * 0.78),
+		"disabled": wood_box(t.lerp(Color(0.4, 0.4, 0.4), 0.6)), "font": CREAM}
 
 static func make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = font_body()
 	t.default_font_size = 18
 	t.set_color("font_color", "Label", INK)
-	_style_button(t, "Button", GOOD, Color.WHITE)
-	t.set_stylebox("panel", "PanelContainer", box(CARD, 20, LINE, 2, 14, 8))
+	var st := _btn_styles("good")
+	for k in ["normal", "hover", "pressed", "disabled"]:
+		t.set_stylebox(k, "Button", st[k])
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		t.set_color(k, "Button", CREAM)
+	t.set_font("font", "Button", font_head())
+	t.set_stylebox("panel", "PanelContainer", parchment_box())
 	t.set_color("font_color", "LineEdit", INK)
-	t.set_stylebox("normal", "LineEdit", box(Color.WHITE, 12, LINE, 2, 10))
-	t.set_stylebox("focus", "LineEdit", box(Color.WHITE, 12, GOLD, 3, 10))
+	t.set_color("font_placeholder_color", "LineEdit", Color(INK, 0.4))
+	t.set_font("font", "LineEdit", font_italic())
+	var le := StyleBoxFlat.new()
+	le.bg_color = Color(INK, 0.05)
+	le.border_color = Color(INK, 0.4)
+	le.border_width_bottom = 2
+	le.set_content_margin_all(8)
+	t.set_stylebox("normal", "LineEdit", le)
+	var lf := le.duplicate()
+	lf.border_color = INK
+	t.set_stylebox("focus", "LineEdit", lf)
 	t.set_font_size("font_size", "LineEdit", 22)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0, 0, 0.15)
-	sb.set_corner_radius_all(6)
+	sb.bg_color = Color(INK, 0.08)
+	sb.set_corner_radius_all(3)
 	t.set_stylebox("scroll", "VScrollBar", sb)
 	var gr := StyleBoxFlat.new()
-	gr.bg_color = Color(0.3, 0.3, 0.35, 0.5)
-	gr.set_corner_radius_all(6)
+	gr.bg_color = Color(INK, 0.4)
+	gr.set_corner_radius_all(3)
 	t.set_stylebox("grabber", "VScrollBar", gr)
+	t.set_stylebox("grabber_highlight", "VScrollBar", gr)
 	return t
-
-static func _style_button(t: Theme, type: String, c: Color, fc: Color) -> void:
-	t.set_stylebox("normal", type, _btn_box(c))
-	t.set_stylebox("hover", type, _btn_box(c.lightened(0.1)))
-	t.set_stylebox("pressed", type, _btn_box(c.darkened(0.08), true))
-	t.set_stylebox("disabled", type, _btn_box(c.lerp(Color(0.75, 0.75, 0.75), 0.6)))
-	t.set_stylebox("focus", type, StyleBoxEmpty.new())
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		t.set_color(k, type, fc)
-	t.set_color("font_disabled_color", type, Color(1, 1, 1, 0.7))
 
 static func label(text: String, size: int = 18, color: Color = INK, wrap: bool = false, head: bool = false) -> Label:
 	var l := Label.new()
@@ -104,42 +176,33 @@ static func label(text: String, size: int = 18, color: Color = INK, wrap: bool =
 		l.custom_minimum_size.x = 60
 	return l
 
-## style: "good" (grün), "alt" (hell), "warm" (orange), "gold", "dark"
+## style: "good" / "warm" / "gold" (Holzschild), "dark" (dunkles Holz), "alt" (nur Tinte)
 static func button(text: String, cb: Callable, style: String = "good", font_size: int = 18) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_font_override("font", font_head())
-	var c := GOOD
-	var fc := Color.WHITE
-	match style:
-		"alt":
-			c = Color("#ece5d6")
-			fc = INK
-		"warm":
-			c = WARM
-			fc = Color("#3a2a10")
-		"gold":
-			c = GOLD
-			fc = Color("#3a2a10")
-		"dark":
-			c = Color("#3b3646")
-	b.add_theme_stylebox_override("normal", _btn_box(c))
-	b.add_theme_stylebox_override("hover", _btn_box(c.lightened(0.1)))
-	b.add_theme_stylebox_override("pressed", _btn_box(c.darkened(0.08), true))
-	b.add_theme_stylebox_override("disabled", _btn_box(c.lerp(Color(0.8, 0.8, 0.8), 0.6)))
+	var st := _btn_styles(style)
+	for k in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(k, st[k])
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var fc: Color = st.font
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(k, fc)
+	b.add_theme_color_override("font_disabled_color", Color(fc, 0.5))
+	if style != "alt":
+		b.add_theme_color_override("font_outline_color", Color(0.12, 0.07, 0.03, 0.85))
+		b.add_theme_constant_override("outline_size", 4)
 	if cb.is_valid():
 		b.pressed.connect(cb)
 	b.focus_mode = Control.FOCUS_NONE
 	Juice.button(b)
 	return b
 
-static func card(bg: Color = CARD) -> PanelContainer:
+## Eintrag auf dem Pergament: nur eine feine Tintenlinie, keine Kachel.
+static func card(bg: Color = Color(0, 0, 0, 0)) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", box(bg, 18, LINE, 2, 12, 4))
+	p.add_theme_stylebox_override("panel", box(bg if bg.a > 0 else Color(INK, 0.05), 3, Color(INK, 0.22), 1, 10))
 	return p
 
 static func hbox(sep: int = 10) -> HBoxContainer:
@@ -187,14 +250,14 @@ static func sheet(title: String, on_close: Callable, width: float = 640.0) -> Di
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0.06, 0.05, 0.09, 0.55)
+	dim.color = Color(0.08, 0.05, 0.03, 0.6)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", box(CARD, 24, Color("#e8dfcc"), 3, 22, 18))
+	panel.add_theme_stylebox_override("panel", parchment_box(70.0, 44))
 	panel.custom_minimum_size.x = width
 	center.add_child(panel)
 	var outer := vbox(12)
@@ -204,8 +267,17 @@ static func sheet(title: String, on_close: Callable, width: float = 640.0) -> Di
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(tl)
 	if on_close.is_valid():
-		head.add_child(button("✕", on_close, "alt", 18))
+		var x := button("✕", on_close, "alt", 20)
+		for k in ["normal", "hover", "pressed"]:
+			x.add_theme_stylebox_override(k, StyleBoxEmpty.new())
+		x.add_theme_color_override("font_hover_color", Color(INK, 0.6))
+		head.add_child(x)
 	outer.add_child(head)
+	var rule := ColorRect.new()
+	rule.color = Color(INK, 0.3)
+	rule.custom_minimum_size.y = 1
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outer.add_child(rule)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	outer.add_child(scroll)

@@ -133,14 +133,14 @@ func _ready() -> void:
 		hp.max_value = 1.0
 		hp.step = 0.001
 		hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hp.add_theme_stylebox_override("background", UI.box(Color(0, 0, 0, 0.15), 6, Color(), 0, 0))
+		hp.add_theme_stylebox_override("background", UI.box(Color(UI.INK, 0.15), 2, Color(UI.INK, 0.4), 1, 0))
 		hp.add_theme_stylebox_override("fill", UI.box(UI.GOOD, 6, Color(), 0, 0))
 		cv.add_child(hp)
 		var hl := UI.label("", 12, UI.SOFT)
 		cv.add_child(hl)
 		card.gui_input.connect(_card_input.bind(h.i))
 		bar.add_child(card)
-		_cards.append({"card": card, "bar": hp, "lbl": hl, "shown": 1.0})
+		_cards.append({"card": card, "bar": hp, "lbl": hl, "shown": 1.0, "sel": null})
 	var sep := Control.new()
 	sep.custom_minimum_size.x = 8
 	bar.add_child(sep)
@@ -446,8 +446,9 @@ func _process(dt: float) -> void:
 		c.lbl.text = "%d / %d  %s" % [roundi(h.hp), roundi(h.max_hp), " · ".join(status)]
 		c.card.modulate.a = 0.45 if h.dead else 1.0
 		var selected := h.i == sel
-		c.card.add_theme_stylebox_override("panel", UI.box(UI.CARD if not selected else Color("#fff7df"), 16,
-			UI.GOLD if selected else UI.LINE, 4 if selected else 2, 8, 6 if selected else 2))
+		if c.get("sel", null) != selected:
+			c.sel = selected
+			c.card.add_theme_stylebox_override("panel", UI.paper_box(8, Color("#9a6b00") if selected else Color(UI.INK, 0.3), 3 if selected else 1))
 	var sh: BattleEngine.Unit = b.heroes[sel]
 	for a in _ab_btns:
 		var cdv := maxf(0.0, sh.cd.get(a.id, 0.0))

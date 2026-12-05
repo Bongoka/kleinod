@@ -35,7 +35,7 @@ func _ready() -> void:
 	hud.add_child(top)
 	var row := UI.hbox(8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(UI.button("Helden", _panel_home, "alt", 16))
+	row.add_child(UI.button("Helden", _panel_home, "good", 16))
 	var mats_panel := _pill()
 	_mats = UI.label("", 14)
 	_mats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -48,9 +48,11 @@ func _ready() -> void:
 	hint_panel.add_child(_hint)
 	top.add_child(hint_panel)
 	# Hintergrund der Pillen in der HUD-Zeile soll Clicks nicht schlucken
-	_toast = UI.label("", 17, Color.WHITE)
+	_toast = UI.label("", 18, UI.CREAM, false, true)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.add_theme_stylebox_override("normal", UI.box(Color(0.12, 0.18, 0.22, 0.9), 99, Color(), 0, 10))
+	_toast.add_theme_stylebox_override("normal", UI.wood_box(Color(0.5, 0.4, 0.34)))
+	_toast.add_theme_color_override("font_outline_color", Color(0.12, 0.07, 0.03, 0.85))
+	_toast.add_theme_constant_override("outline_size", 4)
 	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -77,7 +79,7 @@ func _ready() -> void:
 
 func _pill() -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UI.box(Color(0.96, 0.98, 0.97, 0.88), 12, Color(), 0, 6))
+	p.add_theme_stylebox_override("panel", UI.paper_box(6))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
@@ -140,9 +142,8 @@ func _panel_forge() -> void:
 func _panel_grind() -> void:
 	var sh := UI.sheet("Schleiferei", _close)
 	var body: VBoxContainer = sh.body
-	body.add_child(UI.label("Schleife Rohsteine selbst. Eingesetzt werden sie im Heim in Waffen und Rüstungen.", 15, UI.SOFT, true))
 	if Game.s.stones.is_empty():
-		body.add_child(UI.label("Keine Rohsteine. Baue Kristalle in der Welt ab oder erbeute sie von Gegnern.", 15, UI.SOFT, true))
+		body.add_child(UI.label("Keine Rohsteine.", 15, UI.SOFT, true))
 	for st in Game.s.stones:
 		var gt: Dictionary = Data.GEM_TYPES[st.type]
 		var card := UI.card()
@@ -196,7 +197,6 @@ func _grind_back(_gem: Dictionary) -> void:
 func _panel_home() -> void:
 	var sh := UI.sheet("Helden & Ausrüstung", _close, true)
 	var body: VBoxContainer = sh.body
-	body.add_child(UI.label("Setze geschliffene Steine in Waffe und Rüstung. Jedes Item hat eine Fassung.", 15, UI.SOFT, true))
 	for h in Data.HERO_DEFS:
 		var g := Game.gear(h.id)
 		var st := Game.stats_for(h)
@@ -224,9 +224,9 @@ func _panel_home() -> void:
 			var sock := Button.new()
 			sock.focus_mode = Control.FOCUS_NONE
 			sock.custom_minimum_size = Vector2(190, 56)
-			sock.add_theme_stylebox_override("normal", UI.box(Color(0, 0, 0, 0), 12, UI.LINE if gem.is_empty() else Data.GEM_TYPES[gem.type].color, 2, 4))
-			sock.add_theme_stylebox_override("hover", UI.box(Color(0, 0, 0, 0.04), 12, UI.SKY, 2, 4))
-			sock.add_theme_stylebox_override("pressed", UI.box(Color(0, 0, 0, 0.08), 12, UI.SKY, 2, 4))
+			sock.add_theme_stylebox_override("normal", UI.box(Color(UI.INK, 0.03), 3, Color(UI.INK, 0.3) if gem.is_empty() else Data.GEM_TYPES[gem.type].color.darkened(0.2), 1, 4))
+			sock.add_theme_stylebox_override("hover", UI.box(Color(UI.INK, 0.07), 3, UI.INK, 1, 4))
+			sock.add_theme_stylebox_override("pressed", UI.box(Color(UI.INK, 0.12), 3, UI.INK, 1, 4))
 			var sr := UI.hbox(6)
 			sr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			sr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
