@@ -9,8 +9,19 @@ const VERSION := 1
 var s: Dictionary = {}
 
 func _ready() -> void:
+	# Test-Szenen (res://tests/...) fassen den echten Spielstand nie an.
+	for a in OS.get_cmdline_args():
+		if a.begins_with("res://tests/"):
+			SAVE_PATH = "user://kleinod_test.json"
 	if not load_game():
+		_backup_unreadable()
 		new_game()
+
+## Ein Spielstand, der sich nicht laden lässt, wird vor dem Neuanfang zur Seite gelegt statt überschrieben.
+func _backup_unreadable() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		var bak := SAVE_PATH.get_basename() + "_backup_%d.json" % Time.get_unix_time_from_system()
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE_PATH), ProjectSettings.globalize_path(bak))
 
 func new_game() -> void:
 	s = {"v": VERSION, "stones": [], "gems": [], "items": [],
@@ -21,9 +32,14 @@ func new_game() -> void:
 		var w := _new_item("weapon", h.weapon, "eisen", 0.6)
 		var a := _new_item("armor", "", "eisen", 0.6)
 		s.equip[h.id] = {"weapon": w.id, "armor": a.id}
-	for t in ["rubin", "topas", "smaragd"]:
-		add_stone(t, 1)
+	_starter_stones()
 	save()
+
+## Ein Rohstein pro Schwierigkeit zum Einstieg.
+func _starter_stones() -> void:
+	add_stone("rubin", 1)
+	add_stone("topas", 2)
+	add_stone("smaragd", 3)
 
 func _new_item(kind: String, type: String, metal: String, q: float) -> Dictionary:
 	var it := {"id": next_id(), "kind": kind, "type": type, "metal": metal, "q": q, "name": "", "socket": -1}
@@ -39,14 +55,10 @@ func next_id() -> int:
 func add_stone(type: String, grade: int) -> Dictionary:
 	var id := next_id()
 	var g := Data.gen_rough(grade, id * 7919 + 13)
-	var st := {"id": id, "type": type, "grade": grade, "N": g.N, "off": g.off, "R": g.R}
+	var st := {"id": id, "type": type, "grade": grade, "shape": g.shape, "R": g.R}
 	s.stones.append(st)
 	changed.emit()
 	return st
-
-## Meisterschaft: steigt alle 3 hergestellten Stücke.
-func mastery() -> int:
-	return 1 + int(s.crafts / 3)
 
 func item_by_id(id: int) -> Dictionary:
 	for it in s.items:
@@ -100,11 +112,17 @@ func load_game() -> bool:
 	for k in s.mats:
 		s.mats[k] = int(s.mats[k])
 	for st in s.stones:
-		for k in ["id", "grade", "N", "off"]:
+		for k in ["id", "grade"]:
 			st[k] = int(st[k])
+		# Alte Stände (vor den Zielformen): Form aus der Schwierigkeit ableiten.
+		if not st.has("shape"):
+			st.shape = Data.TIER_SHAPE[clampi(st.grade, 1, 3)]
 	for g in s.gems:
-		for k in ["id", "grade", "N"]:
+		for k in ["id", "grade"]:
 			g[k] = int(g[k])
+		if not g.has("rarity"):
+			g.rarity = Data.rarity_of(float(g.get("q", 0.0)))
+		g.rarity = int(g.rarity)
 	for it in s.items:
 		it.id = int(it.id)
 		it.socket = int(it.socket)
@@ -113,8 +131,7 @@ func load_game() -> bool:
 		s.equip[h].armor = int(s.equip[h].armor)
 	# Ohne Steine kann man nicht schleifen: leere Stände bekommen die Start-Rohsteine.
 	if s.stones.is_empty() and s.gems.is_empty():
-		for t in ["rubin", "topas", "smaragd"]:
-			add_stone(t, 1)
+		_starter_stones()
 		save()
 	return true
 

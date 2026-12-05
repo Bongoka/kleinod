@@ -151,7 +151,8 @@ func _panel_grind() -> void:
 		var info := UI.vbox(0)
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_child(UI.label("Roh-" + gt.name, 18))
-		info.add_child(UI.label("%s · %d Facetten · %s" % [Data.stars(st.grade), st.N, gt.label], 13, UI.SOFT, true))
+		var wip := "  ·  angeschliffen" if st.has("mask") else ""
+		info.add_child(UI.label("%s %s · Auftrag: %s%s" % [Data.stars(st.grade), Data.TIERS[st.grade], Data.shape_of(st).name, wip], 13, UI.SOFT, true))
 		row.add_child(info)
 		var b := UI.button("Schleifen", _open_grind.bind(st))
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -170,8 +171,10 @@ func _gem_row(g: Dictionary, on_click: Callable, extra: String = "") -> Control:
 	row.add_child(GemIcon.make(g, 44))
 	var info := UI.vbox(0)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_child(UI.label(Data.gem_label(g), 17))
-	info.add_child(UI.label("%s · %d%% · %s%s" % [Data.stars(g.grade), roundi(g.q * 100), Data.gem_desc(g), extra], 13, UI.SOFT, true))
+	var title := UI.label("%s  ·  %s" % [Data.gem_label(g), Data.rarity_name(g)], 17)
+	title.add_theme_color_override("font_color", UI.INK.lerp(Data.rarity_color(g), 0.65))
+	info.add_child(title)
+	info.add_child(UI.label("%s · %.1f ct · %s%s" % [Data.stars(g.grade), float(g.get("ct", 0.0)), Data.gem_desc(g), extra], 13, UI.SOFT, true))
 	row.add_child(info)
 	if on_click.is_valid():
 		var b := UI.button("Wählen", on_click, "alt", 15)
@@ -187,36 +190,6 @@ func _open_grind(st: Dictionary) -> void:
 	_show(bench)
 
 func _grind_back(_gem: Dictionary) -> void:
-	_panel_grind()
-
-func _grind_result(gem: Dictionary) -> void:
-	var sh := UI.sheet(Data.rank_name(gem.q), Callable())
-	var body: VBoxContainer = sh.body
-	var icon := GemIcon.make(gem, 150)
-	icon.glow = gem.q >= 0.9
-	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	body.add_child(icon)
-	var l := UI.label("%s · Qualität %d%%\n%s" % [Data.GEM_TYPES[gem.type].name, roundi(gem.q * 100), Data.gem_desc(gem)], 18)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_child(l)
-	var name_edit: LineEdit = null
-	if gem.q >= 0.9:
-		body.add_child(UI.label("Ein makelloser Stein verdient einen Namen:", 15, UI.SOFT, true))
-		name_edit = LineEdit.new()
-		name_edit.max_length = 22
-		name_edit.placeholder_text = "z. B. Beros Trotz"
-		body.add_child(name_edit)
-	else:
-		var hint := UI.label("Ab 90 % Qualität darfst du einen Namen vergeben.", 14, UI.SOFT, true)
-		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		body.add_child(hint)
-	body.add_child(UI.button("Weiter", _grind_result_done.bind(gem, name_edit)))
-	_show(sh.root)
-
-func _grind_result_done(gem: Dictionary, name_edit: LineEdit) -> void:
-	if name_edit and name_edit.text.strip_edges() != "":
-		gem.name = name_edit.text.strip_edges()
-		Game.save()
 	_panel_grind()
 
 # ------------------------------------------------------------- Heim / Ausrüstung
@@ -272,7 +245,6 @@ func _panel_home() -> void:
 			v.add_child(row)
 		card.add_child(v)
 		body.add_child(card)
-	body.add_child(UI.label("Meisterschaft %d (steigt alle 3 geschliffenen Steine)" % Game.mastery(), 14, UI.SOFT))
 	body.add_child(UI.button("Spielstand zurücksetzen", _confirm_reset, "alt", 14))
 	_show(sh.root)
 
@@ -284,7 +256,7 @@ func _pick_gem(item: Dictionary) -> void:
 	if Game.s.gems.is_empty():
 		body.add_child(UI.label("Noch keine geschliffenen Steine. Geh zur Schleiferei.", 15, UI.SOFT, true))
 	var gems: Array = Game.s.gems.duplicate()
-	gems.sort_custom(func(a, b): return a.q > b.q)
+	gems.sort_custom(func(a, b): return gem_bonus_sort(a) > gem_bonus_sort(b))
 	for g in gems:
 		var where := ""
 		for it in Game.s.items:
@@ -292,6 +264,9 @@ func _pick_gem(item: Dictionary) -> void:
 				where = " · steckt in " + Data.item_label(it)
 		body.add_child(_gem_row(g, _socket.bind(item, g.id), where))
 	_show(sh.root)
+
+func gem_bonus_sort(g: Dictionary) -> float:
+	return Data.gem_bonus(g) + float(g.get("q", 0.0)) * 0.01
 
 func _unsocket(item: Dictionary) -> void:
 	item.socket = -1

@@ -32,19 +32,17 @@ func _ready() -> void:
 	await _frames(5)
 	var bench: GrindBench = main._layer.get_child(main._layer.get_child_count() - 1)
 	await _shot("04_bench_start")
-	var q0 := bench.quality
-	# Naiv schleifen: jede Facette kurz anschleifen
-	for k in st.N:
-		var step: float = 360.0 / st.N
-		bench.alpha = 90.0 - (st.off + k * step)
+	# Naiv schleifen: jede Seite der Zielform kurz anschleifen
+	for f in bench.shape.facets:
+		bench.alpha = 90.0 - float(f[0])
 		bench._btn_grind = true
 		await _seconds(0.45)
 		bench._btn_grind = false
 		await _frames(2)
 	await _shot("05_bench_ground")
-	print("SMOKE grind quality ", q0, " -> ", bench.quality)
 	bench._finish()
-	await _frames(5)
+	print("SMOKE grind form ", bench.ev.shape, " size ", bench.ev.size, " total ", bench.ev.total)
+	await _seconds(12.0)
 	await _shot("06_grind_result")
 	var gem: Dictionary = Game.s.gems[0]
 	# Heim + Stein einsetzen

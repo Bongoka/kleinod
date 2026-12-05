@@ -11,8 +11,40 @@ const GEM_TYPES := {
 	"opal":    {"name": "Opal",    "color": Color("#7fcfc4"), "stat": "ward",  "label": "Reinheit (gegen Gift)", "k": 25.0},
 }
 
-## Ziel-Halbhöhe des fertigen Steins (Abstand Mitte -> Facette) in Schleif-Einheiten.
-const HT := 78.0
+## Schwierigkeit eines Rohsteins (grade 1..3) und die Zielform, die daraus geschliffen werden soll.
+const TIERS := ["", "Leicht", "Mittel", "Schwer"]
+const TIER_SHAPE := ["", "quadrat", "achteck", "smaragd"]
+## Wie schnell die Scheibe in den Stein frisst (härtere Aufträge = weniger Spielraum).
+const TIER_SPEED := [1.0, 0.85, 1.0, 1.2]
+
+## Zielformen als Facetten [Richtung in Grad, Abstand von der Mitte]. sym = Drehsymmetrie in Grad.
+const SHAPES := {
+	"quadrat": {"name": "Quadrat", "desc": "Vier gleich lange Seiten, rechte Winkel.",
+		"sym": 90.0, "facets": [[0, 1.0], [90, 1.0], [180, 1.0], [270, 1.0]]},
+	"achteck": {"name": "Achteck", "desc": "Acht gleich lange Seiten, alle Winkel gleich.",
+		"sym": 45.0, "facets": [[0, 1.0], [45, 1.0], [90, 1.0], [135, 1.0], [180, 1.0], [225, 1.0], [270, 1.0], [315, 1.0]]},
+	"smaragd": {"name": "Smaragdschliff", "desc": "Rechteck im Verhältnis 3 : 2 mit vier schmalen, abgeschrägten Ecken.",
+		"sym": 180.0, "facets": [[0, 1.5], [45, 1.5], [90, 1.0], [135, 1.5], [180, 1.5], [225, 1.5], [270, 1.0], [315, 1.5]]},
+}
+
+func shape_of(st: Dictionary) -> Dictionary:
+	return SHAPES[st.get("shape", TIER_SHAPE[clampi(int(st.grade), 1, 3)])]
+
+## Seltenheit aus der Gesamtwertung (0..1). Die Werte eines Steins hängen nur davon ab.
+const RARITIES := [
+	{"name": "Gewöhnlich",   "min": 0.0,  "mult": 0.35, "color": Color("#a8a29a")},
+	{"name": "Ungewöhnlich", "min": 0.55, "mult": 0.5, "color": Color("#6cc070")},
+	{"name": "Selten",       "min": 0.72, "mult": 0.65, "color": Color("#4f9be0")},
+	{"name": "Episch",       "min": 0.85, "mult": 0.85, "color": Color("#a45ee0")},
+	{"name": "Legendär",     "min": 0.94, "mult": 1.1,  "color": Color("#f2b93a")},
+]
+
+func rarity_of(total: float) -> int:
+	var r := 0
+	for i in RARITIES.size():
+		if total >= RARITIES[i].min:
+			r = i
+	return r
 
 # ---------------------------------------------------------------- Metalle / Ausrüstung
 const METALS := {
@@ -104,15 +136,21 @@ func roam_encounter(zone: String, n: int) -> Dictionary:
 # ---------------------------------------------------------------- Schleifen: Geometrie
 ## Ein Stein ist eine Liste von 360 Radien (einer pro Grad).
 
-## Erzeugt einen Rohstein. grade 1..3 (Sterne): mehr Sterne = mehr Facetten, unregelmäßiger.
+## Erzeugt einen Rohstein. grade 1..3 = Leicht / Mittel / Schwer.
+## Größe und Form sind zufällig: kleine Brocken, lange Splitter, Kerben. Nicht aus jedem Rohstein
+## lässt sich ein großer Stein schleifen – bewertet wird deshalb gegen das, was möglich gewesen wäre.
 func gen_rough(grade: int, seed_value: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var amp := 0.8 + 0.2 * grade
-	var base := 108.0 + rng.randf() * 12.0
+	var base := rng.randf_range(72.0, 124.0)
+	var amp := base * (0.07 + 0.025 * grade)
 	var harmonics := []
-	for p in [[2, 8.0], [3, 7.0], [5, 5.0], [7, 3.0]]:
-		harmonics.append([p[0], p[1] * amp * (0.4 + rng.randf() * 0.6), rng.randf() * TAU])
+	for p in [[2, 1.0], [3, 0.75], [4, 0.45], [5, 0.4], [7, 0.25]]:
+		harmonics.append([p[0], amp * p[1] * rng.randf_range(0.3, 1.0), rng.randf() * TAU])
+	# Manche Rohsteine haben Kerben (abgeplatzte Stellen).
+	var dents := []
+	for k in rng.randi_range(0, grade):
+		dents.append([rng.randf() * 360.0, rng.randf_range(8.0, 22.0), base * rng.randf_range(0.08, 0.2)])
 	var r := []
 	r.resize(360)
 	for i in 360:
@@ -120,22 +158,11 @@ func gen_rough(grade: int, seed_value: int) -> Dictionary:
 		var v := base
 		for h in harmonics:
 			v += h[1] * sin(h[0] * a + h[2])
-		r[i] = maxf(v, 92.0)
-	var n := 4 + 2 * grade
-	var off := int(rng.randf() * (360.0 / n))
-	return {"R": r, "N": n, "off": off}
-
-## Zielform: regelmäßiges N-Eck mit Halbhöhe HT, um off Grad gedreht.
-func target_r(n: int, off: int) -> Array:
-	var t := []
-	t.resize(360)
-	var step := 360.0 / n
-	for i in 360:
-		var d := fposmod(i - off, step)
-		if d > step / 2.0:
-			d -= step
-		t[i] = HT / cos(deg_to_rad(d))
-	return t
+		for d in dents:
+			var x: float = ang_diff(i, d[0]) / d[1]
+			v -= d[2] * exp(-x * x)
+		r[i] = maxf(v, base * 0.62)
+	return {"R": r, "shape": TIER_SHAPE[clampi(grade, 1, 3)]}
 
 func ang_diff(a: float, b: float) -> float:
 	return fposmod(a - b + 180.0, 360.0) - 180.0
@@ -161,36 +188,21 @@ func apply_cut(r: Array, mask: Array, phi: float, h: float) -> void:
 				r[i] = lim
 				mask[i] = 1
 
-## Qualität 0..1: Überstand kostet etwas, zu tief geschliffen kostet viel mehr.
-func score_gem(r: Array, t: Array) -> float:
-	var ex := 0.0
-	var mi := 0.0
-	var tot := 0.0
-	for i in 360:
-		var f: float = r[i] * r[i]
-		var tt: float = t[i] * t[i]
-		tot += tt
-		if f > tt:
-			ex += f - tt
-		else:
-			mi += tt - f
-	return clampf(1.0 - (ex * 1.1 + mi * 3.5) / tot, 0.0, 1.0)
-
+## Bonus eines fertigen Steins in Prozent. Hängt von Art, Seltenheit und Schwierigkeit ab.
 func gem_bonus(g: Dictionary) -> float:
 	if g.is_empty():
 		return 0.0
-	var pot: float = 0.5 + 0.25 * g.grade
-	return GEM_TYPES[g.type].k * pot * pow(g.q, 1.3)
+	var tier: float = 0.5 + 0.25 * g.grade
+	return GEM_TYPES[g.type].k * RARITIES[int(g.get("rarity", 0))].mult * tier
 
 func gem_desc(g: Dictionary) -> String:
 	return "+%d%% %s" % [roundi(gem_bonus(g)), GEM_TYPES[g.type].label]
 
-func rank_name(q: float) -> String:
-	if q >= 0.95: return "Meisterstück"
-	if q >= 0.85: return "Exzellent"
-	if q >= 0.7: return "Fein"
-	if q >= 0.45: return "Brauchbar"
-	return "Grob"
+func rarity_name(g: Dictionary) -> String:
+	return RARITIES[int(g.get("rarity", 0))].name
+
+func rarity_color(g: Dictionary) -> Color:
+	return RARITIES[int(g.get("rarity", 0))].color
 
 func stars(n: int) -> String:
 	return "★".repeat(n) + "☆".repeat(3 - n)
