@@ -4,7 +4,7 @@ extends Node
 ## Sfx.loop("grind_loop", volume_db, pitch) -> Dauerton steuern, Sfx.stop_loop("grind_loop")
 
 const LOOPS := ["grind_loop", "wheel_hum", "buzz_loop", "music_village", "music_battle",
-	"forge_90", "forge_112", "forge_136", "pour_loop", "fire_loop", "engrave_loop", "bubble_loop", "hum_loop"]
+	"forge_90", "forge_112", "forge_136", "pour_loop", "fire_loop", "engrave_loop", "bubble_loop", "hum_loop", "reel_loop", "rub_loop", "pond_loop"]
 
 ## Klang als Stream (z. B. für einen eigenen Player mit genauer Taktung).
 func stream(name: String) -> AudioStream:

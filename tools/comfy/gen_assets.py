@@ -153,6 +153,23 @@ ASSETS = {
     "ing_beere": (STYLE_PROP, "A small cluster of shiny dark blue berries with two leaves.", 3606),
     "ing_feder": (STYLE_PROP, "A single elegant golden-orange bird feather.", 3607),
     "ing_kristall": (STYLE_PROP, "A small pile of glittering violet crystal powder with one small violet crystal.", 3608),
+    # Ruhige Spiele: Teich, Fische, Schrank
+    "bg_pond": (STYLE_BG, "A calm village pond at golden late afternoon seen from the grassy shore, wide still blue-green water filling the lower two thirds, "
+                "reeds and cattails at the left and right edges, a small wooden jetty in the lower left corner, soft willow trees on the far shore, "
+                "gentle light reflections, peaceful and uncluttered open water in the center.", 4103, (1472, 832)),
+    "bg_study": (STYLE_BG, "Interior of a cozy cottage room at evening, warm lamplight, wooden floorboards, a window with soft blue dusk light on the far right, "
+                 "a woven rug, potted plants, soft dark vignette edges, the center of the picture calm, warm and uncluttered.", 4104, (1472, 832)),
+    "obj_backpack": (STYLE_PROP, "An open worn brown leather adventurer's backpack lying on its side, flap open, a few raw colorful gemstones spilling out.", 3701),
+    "obj_cloth": (STYLE_PROP, "A small soft folded polishing cloth of pale cream chamois leather, slightly crumpled.", 3702),
+    "fish_rotauge": (STYLE_PROP, "A small silver roach fish with red eyes and reddish fins, side view facing right.", 3711),
+    "fish_barsch": (STYLE_PROP, "A green-gold striped European perch fish with a spiky dorsal fin and orange fins, side view facing right.", 3712),
+    "fish_karpfen": (STYLE_PROP, "A plump golden-brown carp fish with big scales and small barbels, side view facing right.", 3713),
+    "fish_forelle": (STYLE_PROP, "A rainbow trout fish with pink stripe and black spots, side view facing right.", 3714),
+    "fish_hecht": (STYLE_PROP, "A long slender olive green pike fish with pale spots and a long toothy snout, side view facing right.", 3715),
+    "fish_wels": (STYLE_PROP, "A big dark grey catfish with long whiskers and a wide flat head, side view facing right.", 3716),
+    "fish_gold": (STYLE_PROP, "A shiny golden crucian carp fish with gleaming gold scales, side view facing right.", 3717),
+    "fish_mond": (STYLE_PROP, "A magical pale silver-blue moonfish with softly glowing fins and tiny star-like spots, side view facing right.", 3718),
+    "obj_boot": (STYLE_PROP, "An old soggy brown leather boot with a hole and a little pond weed hanging from it.", 3719),
     "bg_forge": (STYLE_BG, "Interior of a cozy village blacksmith forge at evening, a glowing stone hearth with orange embers on the far left, "
                  "tongs and hammers hanging on the wall, a heavy dark wooden workbench in the lower foreground, warm orange firelight, "
                  "soft dark vignette edges, the center of the picture calm, dark and uncluttered.", 4102, (1472, 832)),

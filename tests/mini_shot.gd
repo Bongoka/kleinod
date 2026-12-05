@@ -40,7 +40,9 @@ func _ready() -> void:
 		mg.start()
 		var t := 0.0
 		var shot_at := [3.0, 7.0]
-		var limit := 60.0 if id in ["schmieden", "abschrecken", "braeu"] else 9.0
+		var limit := 60.0 if id in ["schmieden", "abschrecken", "braeu"] else (30.0 if mg.cozy else 9.0)
+		if mg.cozy:
+			shot_at = [3.0, 8.0, 14.0, 20.0, 26.0]
 		while t < limit and mg.state != "result":
 			if mg.has_method("bot"):
 				mg.bot(0.05)
@@ -49,7 +51,12 @@ func _ready() -> void:
 			if not shot_at.is_empty() and t >= shot_at[0]:
 				shot_at.pop_front()
 				await _shot("%s_2_play_%d" % [id, roundi(t)])
-		if mg.state == "play":
+		if mg.cozy:
+			if mg.has_method("_show_book"):
+				mg._show_book()
+			await _seconds(0.4)
+			await _shot(id + "_4_book")
+		elif mg.state == "play":
 			mg.finish(0.81, ["(Test: vorzeitig beendet)"])
 		await _seconds(0.5)
 		await _shot(id + "_3_result")

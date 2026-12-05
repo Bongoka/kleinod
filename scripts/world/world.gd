@@ -17,6 +17,11 @@ const BAND0 := 8
 const BAND1 := 32
 const GATEX := 52
 const SPAWN := Vector2(9.5, 17.5)
+## Orte ohne Gebäude, die man betreten kann (wie eine Tür).
+const SPOTS := [
+	{"kind": "pond", "name": "Angelplatz", "door": Vector2i(17, 21)},
+]
+
 const BUILDINGS := [
 	{"x": 3, "y": 10, "w": 3, "h": 3, "kind": "forge", "name": "Schmiede", "tex": "bld_forge", "door": Vector2i(4, 13)},
 	{"x": 8, "y": 10, "w": 3, "h": 3, "kind": "grind", "name": "Schleiferei", "tex": "bld_grind", "door": Vector2i(9, 13)},
@@ -402,7 +407,7 @@ func _update_zone(force: bool) -> void:
 func _update(dt: float) -> void:
 	_move_player(dt)
 	var p: Vector2 = player.pos
-	for b in BUILDINGS:
+	for b in BUILDINGS + SPOTS:
 		var d := p.distance_to(Vector2(b.door) + Vector2(0.5, 0.5))
 		if player.lock == b.kind:
 			if d > 1.6:
@@ -724,6 +729,12 @@ func _draw_overlay() -> void:
 		var door := (Vector2(b.door) + Vector2(0.5, 0.5))
 		if player.pos.distance_to(door) < 3.0:
 			var bob := sin(t * 5.0) * 4.0
+			_outlined_text(c, f, door * TS + Vector2(0, -26 + bob), "▼", 22, UI.GOLD, Color(0.2, 0.15, 0.05, 0.8))
+	for b in SPOTS:
+		var door := (Vector2(b.door) + Vector2(0.5, 0.5))
+		if player.pos.distance_to(door) < 3.0:
+			var bob := sin(t * 5.0) * 4.0
+			_outlined_text(c, f, door * TS + Vector2(0, -50), b.name, 16, UI.INK, Color(1, 1, 1, 0.85))
 			_outlined_text(c, f, door * TS + Vector2(0, -26 + bob), "▼", 22, UI.GOLD, Color(0.2, 0.15, 0.05, 0.8))
 	# Abbau-Fortschritt
 	for n in nodes:

@@ -1069,6 +1069,7 @@ func _show_result_ui(gem: Dictionary) -> void:
 		_name_edit.add_theme_stylebox_override("normal", sb)
 		_name_edit.add_theme_stylebox_override("focus", sb)
 		col.add_child(_name_edit)
+	_start_polish(gem, col)
 	var b := plaque("Weiter", 22)
 	b.custom_minimum_size.y = 60
 	b.pressed.connect(_result_done.bind(gem))
@@ -1076,6 +1077,25 @@ func _show_result_ui(gem: Dictionary) -> void:
 	_fade_in(col)
 	if _name_edit:
 		_name_edit.grab_focus()
+
+## Freiwilliges Polieren: Schleifstaub mit dem Tuch vom fertigen Stein wischen (PolishLayer).
+func _start_polish(gem: Dictionary, col: VBoxContainer) -> void:
+	var outline := PackedVector2Array()
+	for p in _gem._outer():
+		outline.append(p * _gem.scale + _gem.position)
+	var pl := PolishLayer.new()
+	pl.setup(outline, _gem)
+	_rig.add_child(pl)
+	var hint := ink_label("Noch etwas Schleifstaub drauf – mit gedrückter Maus über den Stein wischen. Ganz freiwillig.", 16, Color("#f3e3c3"), false, true)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size.x = 310
+	col.add_child(hint)
+	pl.polished.connect(func():
+		gem.glanz = true
+		Game.save()
+		hint.text = "✦ Glanzpoliert!"
+		hint.add_theme_color_override("font_color", Color("#ffe7a8"))
+		hint.add_theme_font_size_override("font_size", 26))
 
 func _result_done(gem: Dictionary) -> void:
 	if _name_edit and _name_edit.text.strip_edges() != "":

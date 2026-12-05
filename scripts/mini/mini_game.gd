@@ -21,6 +21,7 @@ var game_id := ""
 var title := ""
 var bg_path := "res://assets/bg/forge.jpg"
 var use_countdown := true
+var cozy := false            # ruhiges Spiel: keine Stufen, kein Countdown, keine Wertung, direkt los
 var tier := 1
 var state := "intro"        # intro | count | play | result
 var play_t := 0.0           # Sekunden seit dem Start des Durchgangs
@@ -51,7 +52,7 @@ func _ready() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	var dim := ColorRect.new()
-	dim.color = Color(0.06, 0.04, 0.03, 0.5)
+	dim.color = Color(0.06, 0.04, 0.03, 0.2 if cozy else 0.5)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
@@ -94,7 +95,11 @@ func _ready() -> void:
 	add_child(_overlay)
 	_build()
 	tier = clampi(int(Game.s.get("mini_tier", {}).get(game_id, 1)), 1, 3)
-	show_intro()
+	if cozy:
+		use_countdown = false
+		start()
+	else:
+		show_intro()
 
 # ------------------------------------------------------------------ für Unterklassen
 func _build() -> void: pass
@@ -200,6 +205,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 				show_intro()
 
 func _on_back() -> void:
+	if cozy:
+		_on_stop()
+		Game.save()
+		closed.emit()
+		return
 	if state == "play" or state == "count" or state == "result":
 		_on_stop()
 		_count_lbl.text = ""

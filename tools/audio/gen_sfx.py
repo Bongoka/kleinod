@@ -215,6 +215,7 @@ def main():
     music[:len(tail)] += tail
     save("music_battle", music, 0.5, fade_out=False)
     werkstatt()
+    ruhig()
     print("ok", sorted(os.listdir(OUT)))
 
 
@@ -297,6 +298,58 @@ def werkstatt():
     tt = t_axis(0.5)
     save("snap", band_noise(len(tt), 1500, 9000, False) * np.exp(-tt * 25) + 0.6 * sine(1900, tt) * np.exp(-tt * 18), 0.8)
     save("hum_loop", 0.7 * sine(220, t) + 0.3 * sine(440, t) + 0.1 * band_noise(n, 2000, 4000), 0.5, fade_out=False)
+
+
+def ruhig():
+    """Geräusche für die ruhigen Spiele: Einsortieren, Angeln, Polieren."""
+    # Platschen (Biss / Auswurf)
+    tt = t_axis(0.7)
+    n = len(tt)
+    spl = band_noise(n, 400, 4000, False) * env(n, 0.004, 0.12, 3.0)
+    spl += 0.6 * band_noise(n, 150, 900, False) * env(n, 0.01, 0.3, 3.0)
+    for k in range(5):
+        o = int(SR * (0.08 + 0.07 * k + 0.03 * rng.random()))
+        tb = t_axis(0.06)
+        spl[o:o + len(tb)] += 0.25 * sine(rng.uniform(500, 900) * (1 + 2 * tb / 0.06), tb) * np.sin(np.pi * tb / 0.06)
+    save("splash", spl, 0.7)
+    # Rolle: gleichmäßiges Klicken (14 Klicks pro Sekunde, nahtlos)
+    n = SR
+    t = np.arange(n) / SR
+    reel = 0.25 * band_noise(n, 200, 700)
+    for k in range(14):
+        o = int(k * SR / 14)
+        tb = t_axis(0.012)
+        reel[o:o + len(tb)] += band_noise(len(tb), 2500, 7000, False) * env(len(tb), 0.0005, 0.004)
+    save("reel_loop", reel, 0.45, fade_out=False)
+    # Tuch reiben (sanftes Rauschen, kreisend an- und abschwellend)
+    n = SR * 2
+    t = np.arange(n) / SR
+    rub = band_noise(n, 1200, 5000) * (0.55 + 0.45 * np.sin(2 * np.pi * 3 * t) ** 2) + 0.3 * band_noise(n, 300, 1000)
+    save("rub_loop", rub, 0.35, fade_out=False)
+    # Teich: leises Plätschern, ab und zu ein Vogel
+    n = SR * 8
+    t = np.arange(n) / SR
+    pond = band_noise(n, 120, 700) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.25 * t)) * 0.5
+    pond += 0.12 * band_noise(n, 1500, 5000) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.5 * t + 1.0))
+    for start, f0 in [(1.2, 2600), (1.45, 3100), (4.6, 2200), (4.75, 2900), (4.95, 2500), (6.7, 3400)]:
+        tb = t_axis(0.11)
+        chirp = sine(f0 + 900 * np.sin(np.pi * tb / 0.11), tb) * np.sin(np.pi * tb / 0.11) ** 2
+        o = int(start * SR)
+        pond[o:o + len(tb)] += 0.18 * chirp
+    save("pond_loop", pond, 0.4, fade_out=False)
+    # Schublade: Holz gleitet, dann ein weiches Klacken
+    tt = t_axis(0.35)
+    n = len(tt)
+    slide = band_noise(n, 300, 1600, False) * np.sin(np.pi * np.minimum(tt / 0.22, 1.0)) * (tt < 0.22)
+    knock = np.zeros(n)
+    o = int(0.22 * SR)
+    tk = tt[:n - o]
+    knock[o:] = sine(190, tk) * np.exp(-tk * 30) + 0.5 * band_noise(len(tk), 600, 3000, False) * np.exp(-tk * 60)
+    save("drawer", 0.35 * slide + knock, 0.6)
+    # volle Schublade: kräftiges Zuschieben + kleines Glöckchen
+    tt = t_axis(0.9)
+    shut = sine(120, tt) * np.exp(-tt * 18) + 0.6 * band_noise(len(tt), 400, 2500, False) * np.exp(-tt * 35)
+    save("drawer_full", mix((shut, 0), (bell(note(88), 0.8), 0.06, 0.35), (bell(note(95), 0.7), 0.16, 0.25)), 0.7)
 
 
 if __name__ == "__main__":

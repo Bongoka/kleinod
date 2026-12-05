@@ -21,7 +21,10 @@ func _ready() -> void:
 	var finished := stone.has("q")
 	_gem.polish_all = 1.0 if finished else 0.0
 	_gem.set_stone(stone.R, Data.GEM_TYPES[stone.type].color)
-	_gem.set_sparkle(0.6 if finished else 0.0)
+	var sp := 0.6 if finished else 0.0
+	if stone.get("glanz", false):
+		sp = 1.0             # nach dem Schleifen mit dem Tuch poliert
+	_gem.set_sparkle(float(stone.get("sparkle", sp)))
 	add_child(_gem)
 	resized.connect(_layout)
 	_layout()

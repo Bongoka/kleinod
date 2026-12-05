@@ -134,6 +134,7 @@ func _open_building(kind: String) -> void:
 		"grind": _panel_grind()
 		"home": _panel_home()
 		"forge": _panel_forge()
+		"pond": _open_mini("angeln", _close)
 
 func _panel_forge() -> void:
 	_panel_workshop()
@@ -143,7 +144,11 @@ func _panel_workshop() -> void:
 	var sh := UI.sheet("Werkstatt", _close, 760.0)
 	var body: VBoxContainer = sh.body
 	body.add_child(UI.label("Schnelle Handwerks-Proben. Jede hat drei Stufen und merkt sich deine Bestwerte. Im Spiel: R = sofort nochmal, Esc = zurück.", 14, UI.SOFT, true))
+	var cozy_head := false
 	for m in Minis.LIST:
+		if m.get("cozy", false) and not cozy_head:
+			cozy_head = true
+			body.add_child(UI.label("Zum Entspannen – ohne Uhr, ohne Wertung:", 16, UI.INK, true))
 		var card := UI.card()
 		var row := UI.hbox()
 		row.add_child(UI.tex_rect(Data.tex(m.icon), Vector2(64, 56)))
@@ -151,7 +156,7 @@ func _panel_workshop() -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_child(UI.label(m.name, 19))
 		info.add_child(UI.label(m.skill, 13, UI.SOFT, true))
-		if m.script != "":
+		if m.script != "" and not m.get("cozy", false):
 			var bests := []
 			for t in [1, 2, 3]:
 				var b := Game.mini_best(m.id, t)
@@ -165,13 +170,13 @@ func _panel_workshop() -> void:
 		body.add_child(card)
 	_show(sh.root)
 
-func _open_mini(id: String) -> void:
+func _open_mini(id: String, back: Callable = Callable()) -> void:
 	var m := Minis.by_id(id)
 	if m.script == "":
 		_panel_grind()
 		return
 	var mg: MiniGame = load(m.script).new()
-	mg.closed.connect(_panel_workshop)
+	mg.closed.connect(back if back.is_valid() else _panel_workshop)
 	_show(mg)
 
 func _panel_grind() -> void:
@@ -235,6 +240,8 @@ func _grind_back(_gem: Dictionary) -> void:
 func _panel_home() -> void:
 	var sh := UI.sheet("Helden & Ausrüstung", _close, true)
 	var body: VBoxContainer = sh.body
+	var pack := UI.button("Rucksack auspacken und Steine einsortieren", _open_mini.bind("einsortieren", _panel_home), "alt", 15)
+	body.add_child(pack)
 	for h in Data.HERO_DEFS:
 		var g := Game.gear(h.id)
 		var st := Game.stats_for(h)

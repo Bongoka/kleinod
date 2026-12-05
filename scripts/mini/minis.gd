@@ -20,6 +20,10 @@ const LIST := [
 	 "skill": "Feingefühl und Hinhören – den Punkt finden, an dem der Dietrich greift"},
 	{"id": "braeu", "name": "Tränke brauen", "icon": "obj_cauldron", "script": "res://scripts/mini/brew.gd",
 	 "skill": "Gedächtnis – Rezepte einprägen und flink nachbrauen"},
+	{"id": "einsortieren", "name": "Steine einsortieren", "icon": "obj_backpack", "script": "res://scripts/mini/cabinet.gd", "cozy": true,
+	 "skill": "Zum Entspannen: den Rucksack in Ruhe in den Schrank räumen, Fundbuch füllen"},
+	{"id": "angeln", "name": "Angeln am Teich", "icon": "fish_barsch", "script": "res://scripts/mini/fishing.gd", "cozy": true,
+	 "skill": "Zum Entspannen: auswerfen, abwarten, gemütlich einholen – manche Fische beißen nur zu bestimmten Tageszeiten"},
 ]
 
 static func by_id(id: String) -> Dictionary:

@@ -30,3 +30,5 @@ for n in ["grass", "cave", "nest"]:
 Image.open(latest("bg_workshop")).convert("RGB").save(os.path.join(ROOT, "bg", "workshop.jpg"), quality=90)
 print("ok")
 Image.open(latest("bg_forge")).convert("RGB").save(os.path.join(ROOT, "bg", "forge.jpg"), quality=90)
+Image.open(latest("bg_pond")).convert("RGB").save(os.path.join(ROOT, "bg", "pond.jpg"), quality=90)
+Image.open(latest("bg_study")).convert("RGB").save(os.path.join(ROOT, "bg", "study.jpg"), quality=90)
