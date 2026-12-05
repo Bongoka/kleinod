@@ -62,7 +62,7 @@ func _build() -> void:
 		if ResourceLoader.exists(bg_path):
 			bg.texture = load(bg_path)
 	tex_rock = load("res://assets/tex/rock.png") if ResourceLoader.exists("res://assets/tex/rock.png") else null
-	tex_hero = Data.tex("hero_finn_work")
+	tex_hero = Data.tex("maus_work")
 	tex_pick = Data.tex("obj_pickaxe")
 	tex_ore = Data.tex("ore_" + metal())
 	hud_label(Vector2(24, 18), 26).text = title + ("  (Übung)" if deposit.practice else "")
@@ -582,7 +582,8 @@ func _draw_preview() -> void:
 func _draw_hero() -> void:
 	var c := stage
 	var base := Vector2(_hero_x, 600)
-	draw_tex(tex_hero, base + Vector2(0, -110), 200.0)
+	# Maus-Arbeitspose (314x400): Faeuste bei 89 % / 49 % des Bildes -> liegen genau auf "hands"
+	draw_tex(tex_hero, base + Vector2(8, -103), 180.0)
 	var hands := base + Vector2(78, -104)
 	var target := _cell_center(_impact) - Vector2(CELL * 0.5, 0) if _impact.x >= 0 else hands + Vector2(200, 0)
 	var strike_rot := (target - hands).angle() + PI / 2.0         # Kopf zeigt zur Kante

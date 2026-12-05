@@ -6,6 +6,7 @@ Aufruf (ComfyUI-Python, dort sind numpy/scipy/PIL dabei):
 Ergebnis in assets/characters/:
   <figur>_full.png      Ganzkoerper, freigestellt (transparent), laengste Seite FULL_SIDE
   <figur>_portrait.jpg  Dialog-Portraet mit Aquarell-Hintergrund, PORTRAIT_SIDE x PORTRAIT_SIDE
+  maus_work.png         Arbeitspose fuer Mine/Holzfaellen (leere Pfoten), laengste Seite WORK_SIDE
 Freistellen wie key_assets.py (weisser Hintergrund vom Rand aus geflutet).
 """
 import glob
@@ -32,7 +33,12 @@ PICKS = {
     "hahn": ("hahn", 1, 1),
     "rabe": ("rabe", 1, 1),
     "eule": ("eule4", 3, 2),
+    # Arbeitspose (Mine/Holzfaellen), ohne Portraet; das Spiel zeichnet das Werkzeug an die Pfoten
+    "maus_work": ("maus_work", 3, None),
 }
+WORK_SIDE = 400
+# Ganzkoerper, die nach links schauen, werden gespiegelt: das Spiel erwartet Blick nach rechts (flip_h beim Laufen nach links).
+MIRROR = {"rabe", "hahn"}
 
 # Eingeschlossene Hintergrund-Luecken (Punkt im Rohbild, 832x1216), die mit freigestellt werden.
 # Nicht per Farbe automatisch: Augen und Zaehne sind genauso reinweiss.
@@ -56,7 +62,14 @@ def main():
         if only and name not in only:
             continue
         full = newest("toon_E_%s_full_v%d" % (src, vf))
-        size = key(full, os.path.join(DST, name + "_full.png"), FULL_SIDE, HOLES.get(name, ()))
+        if vp is None:
+            size = key(full, os.path.join(DST, name + ".png"), WORK_SIDE, HOLES.get(name, ()))
+            print(name, size, "<-", os.path.basename(full))
+            continue
+        out_full = os.path.join(DST, name + "_full.png")
+        size = key(full, out_full, FULL_SIDE, HOLES.get(name, ()))
+        if name in MIRROR:
+            Image.open(out_full).transpose(Image.FLIP_LEFT_RIGHT).save(out_full)
         por = Image.open(newest("toon_E_%s_portrait_v%d" % (src, vp))).convert("RGB")
         if por.width != PORTRAIT_SIDE:
             por = por.resize((PORTRAIT_SIDE, PORTRAIT_SIDE), Image.LANCZOS)

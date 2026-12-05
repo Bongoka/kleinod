@@ -91,18 +91,18 @@ const WEAPONS := {
 # ---------------------------------------------------------------- Helden
 const HERO_DEFS := [
 	{"id": "baer", "name": "Bero", "role": "Tank", "hp": 700.0, "atk": 14.0, "spd": 1.3, "range": 10.0, "r": 15.0, "speed": 70.0,
-	 "tex": "hero_bero", "weapon": "hammer",
+	 "tex": "baer_full", "weapon": "hammer",
 	 "ab": [{"id": "spott", "name": "Spott", "cd": 14.0, "tip": "Zieht alle Gegner in der Nähe auf Bero"},
 			{"id": "erdstoss", "name": "Erdstoß", "cd": 10.0, "tip": "Flächenschaden um Bero"}]},
 	{"id": "otter", "name": "Finn", "role": "Nahkämpfer", "hp": 420.0, "atk": 24.0, "spd": 1.0, "range": 10.0, "r": 12.0, "speed": 88.0,
-	 "tex": "hero_finn", "weapon": "schwert",
+	 "tex": "maus_full", "weapon": "schwert",
 	 "ab": [{"id": "wucht", "name": "Wucht", "cd": 8.0, "tip": "Starker Schlag aufs Ziel"},
 			{"id": "wirbel", "name": "Wirbel", "cd": 12.0, "tip": "Flächenschaden um Finn"}]},
 	{"id": "fleder", "name": "Grimm", "role": "Fernkämpfer", "hp": 300.0, "atk": 18.0, "spd": 1.1, "range": 140.0, "r": 11.0, "speed": 80.0,
-	 "tex": "hero_grimm", "weapon": "sichel",
+	 "tex": "rabe_full", "weapon": "sichel",
 	 "ab": [{"id": "sturm", "name": "Flügelsturm", "cd": 10.0, "tip": "Flächenschaden um das Ziel"}]},
 	{"id": "eule", "name": "Oma Uhu", "role": "Heilerin", "hp": 340.0, "atk": 0.0, "heal": 24.0, "spd": 1.5, "range": 130.0, "r": 12.0, "speed": 70.0,
-	 "tex": "hero_uhu", "weapon": "stab",
+	 "tex": "eule_full", "weapon": "stab",
 	 "ab": [{"id": "heil", "name": "Heilung", "cd": 5.0, "tip": "Starke Einzelheilung"},
 			{"id": "brise", "name": "Brise", "cd": 16.0, "tip": "Heilt alle Helden in der Nähe"}]},
 ]
@@ -286,11 +286,16 @@ func hero_stats(def: Dictionary, weapon: Dictionary, armor: Dictionary, gem_w: D
 # ---------------------------------------------------------------- Texturen
 var _tex_cache := {}
 
-## Lädt ein Sprite aus res://assets/sprites/. Gibt null zurück, wenn es fehlt.
+## Lädt ein Sprite aus res://assets/sprites/ oder (Figuren) res://assets/characters/.
+## Gibt null zurück, wenn es fehlt.
 func tex(name: String) -> Texture2D:
 	if _tex_cache.has(name):
 		return _tex_cache[name]
-	var path := "res://assets/sprites/%s.png" % name
-	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	var t: Texture2D = null
+	for dir in ["res://assets/sprites/", "res://assets/characters/"]:
+		var path: String = dir + name + ".png"
+		if ResourceLoader.exists(path):
+			t = load(path)
+			break
 	_tex_cache[name] = t
 	return t

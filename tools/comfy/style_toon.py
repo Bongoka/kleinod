@@ -100,6 +100,17 @@ CHARACTERS = {
                     "lighting the face with a silvery glow.",
         "wash": "deep night blue and silver",
     },
+    # Arbeitspose fuer Mine/Holzfaellen: Werkzeug zeichnet das Spiel separat an die Pfoten (rechter Rand, halbe Hoehe).
+    "maus_work": {
+        "look": "A small, very eager, honest and brave young mouse: soft grey fur with a cream belly, very big round ears, "
+                "big shining determined eyes, a pink nose, a long thin tail, a bright red scarf, simple brown work overalls, "
+                "little mining goggles pushed up on the forehead between the ears.",
+        "full": "Pose: side view facing right, standing firmly, both empty paws held together far forward to the right at "
+                "chest height, closed around nothing as if gripping an invisible tool handle, holding nothing at all, "
+                "no tool, no pickaxe, determined happy smile, tail curling behind on the left.",
+        "portrait": "",
+        "wash": "soft coral and sky blue",
+    },
     # Runde 3: weitere Figuren. Farben bewusst getrennt von Hahn (rot/blau), Rabe (schwarz/violett), Eule (blau/braun).
     "baer": {
         "look": "A huge, strong but calm and easygoing brown bear lumberjack: massive broad shoulders, big round belly, "
@@ -158,7 +169,7 @@ KINDS = {
 }
 
 VARIANTS = 2
-CH_IDX = {"hahn": 1, "rabe": 2, "eule": 3, "eule2": 4, "baer": 5, "kroete": 6, "fuchs": 7, "maus": 8, "eule3": 9, "eule4": 10}
+CH_IDX = {"hahn": 1, "rabe": 2, "eule": 3, "eule2": 4, "baer": 5, "kroete": 6, "fuchs": 7, "maus": 8, "eule3": 9, "eule4": 10, "maus_work": 11}
 ST_IDX = {"E": 5, "F": 6}
 KD_IDX = {"portrait": 1, "full": 2}
 

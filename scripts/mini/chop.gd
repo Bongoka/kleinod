@@ -52,7 +52,7 @@ func axe() -> int:
 
 func _build() -> void:
 	tex_tree = Data.tex("tree_" + wood())
-	tex_hero = Data.tex("hero_finn_work")
+	tex_hero = Data.tex("maus_work")
 	tex_axe = Data.tex(Data.AXES[axe()].tex)
 	tex_log = Data.tex("log_" + wood())
 	hud_label(Vector2(24, 18), 26).text = "%s fällen%s" % [Data.WOODS[wood()].tree, "  (Übung)" if tree.practice else ""]
@@ -290,7 +290,8 @@ func _draw_stage() -> void:
 func _draw_hero() -> void:
 	var c := stage
 	var base := Vector2(_notch_pos().x - 218.0, 640)
-	draw_tex(tex_hero, base + Vector2(0, -110), 200.0)
+	# Maus-Arbeitspose (314x400): Faeuste bei 89 % / 49 % des Bildes -> liegen genau auf "hands"
+	draw_tex(tex_hero, base + Vector2(8, -103), 180.0)
 	var hands := base + Vector2(78, -104)
 	var target := _notch_pos()
 	var strike := (target - hands).angle() + PI / 2.0
