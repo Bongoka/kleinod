@@ -18,7 +18,7 @@ from scipy import ndimage
 
 SRC = "G:/Comfy-Desktop/ComfyUI-Shared/output"
 DST = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "sprites")
-MAX_SIDE = {"bld_": 384, "enemy_beetle": 384, "enemy_moth_queen": 384}
+MAX_SIDE = {"bld_": 384, "enemy_beetle": 384, "enemy_moth_queen": 384, "ui_parchment": 720, "ui_plaque": 512, "ui_seal": 256}
 DEFAULT_SIDE = 288
 
 

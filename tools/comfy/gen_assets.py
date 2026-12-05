@@ -61,6 +61,17 @@ ASSETS = {
     # Schleifbank
     "obj_wheel": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly straight from the front, perfectly circular"),
                   "A round flat grey sandstone grinding wheel disc with fine radial grain and a small wooden center hub.", 3301),
+    # Schleiferei: Zettel, Siegel, Holzschild (Laden-Look statt App-Oberfläche)
+    "ui_parchment": ("Soft watercolor painting on paper, gentle texture, delicate thin ink outline. Seen exactly straight from above, flat, "
+                     "filling most of the frame, isolated on a perfectly plain flat pure white background, no shadow. "
+                     "Absolutely no characters, no people, no drawings, no writing, no text, no symbols on the paper.",
+                     "A single blank empty sheet of aged parchment paper, warm cream color, slightly wrinkled, soft torn uneven edges, faint brown stains.",
+                     5104, (768, 1024)),
+    "ui_seal": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly straight from above"),
+                "A single blank round wax seal made of pale ivory-white wax with a simple embossed faceted gemstone symbol in the middle and an irregular drippy round edge.", 5102),
+    "ui_plaque": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly straight from the front, flat"),
+                  "A single plain wide rectangular dark walnut wood board sign with slightly rounded corners and two tiny brass nails at the ends, "
+                  "no carving, nothing written on it, filling the width of the frame.", 5103, (1024, 512)),
     # Hintergründe / Texturen (ohne Freistellen)
     "bg_workshop": (STYLE_BG, "Interior of a cozy gem cutter's workshop at evening, a sturdy wooden workbench in the lower foreground, warm candle and lantern light, "
                     "shelves with glass jars of colorful raw gemstones, hanging tools, soft dark vignette edges, the center of the picture calm and uncluttered.", 4101, (1472, 832)),

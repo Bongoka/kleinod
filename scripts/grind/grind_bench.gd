@@ -1,23 +1,27 @@
 class_name GrindBench
 extends Control
 ## Das Schleif-Minispiel.
-## Der Spieler bekommt einen Auftrag (Zielform) und schleift ohne jede Hilfe: keine Ziellinie,
-## keine Prozentanzeige, kein Einrasten. Erst wenn er selbst "Fertig" sagt, wird bewertet:
+## Der Spieler bekommt einen Auftrag (nur die Zielform als Zeichnung auf einem Zettel) und schleift
+## ohne jede Hilfe. Erst wenn er selbst "Fertig" sagt, wird bewertet:
 ##   Form  – wie genau ist die Zielform getroffen (Drehung egal)?
 ##   Größe – wie groß ist der Stein im Vergleich zum größten, der in diesem Rohling steckte?
 ## Beides zusammen ergibt die Seltenheit, und die Seltenheit bestimmt die Werte.
 ##
+## Die Schleifscheibe steht fest. Der Stein wird von oben auf die Scheibe gedrückt.
 ## Drehen: Stein ziehen, Mausrad, A/D.  Schleifen: Leertaste, rechte Maustaste oder Knopf halten.
 ## Umschalt (Shift) hält man für feines Drehen und feines Schleifen.
 
 signal finished(gem: Dictionary)
 signal cancelled
 
-const WHEEL_R := 150.0
-const GEM_CENTER := Vector2(420, 300) # Steinmitte auf dem Bildschirm
-const STAGE_RADIUS := 215.0           # so groß (Pixel) wird der Rohling dargestellt
-const MIN_H := 18.0                   # näher an die Mitte kommt die Scheibe nicht
+const WHEEL_RAD := 255.0              # Scheibe in Pixeln
+const WHEEL_TOP := Vector2(420, 600)  # oberster Punkt der Scheibe (Schleifstelle), fest
+const STAGE_RADIUS := 205.0           # so groß (Pixel) wird der Rohling dargestellt
+const LIFT := 7.0                    # so weit (Stein-Einheiten) hebt sich der Stein, wenn man loslässt
+const MIN_H := 18.0                   # näher an die Mitte geht es nicht
 const INDEX_STEP := 5.0               # die Drehachse klickt alle 5° (wie ein Teilkopf)
+const INK := Color("#3a2817")
+const INK_SOFT := Color("#3a2817b0")
 
 var stone: Dictionary
 var shape: Dictionary
@@ -30,7 +34,7 @@ var rot_held := 0.0
 var grinding := false
 var grind_t := 0.0
 var hh = null
-var wheel_h := 0.0
+var wheel_h := 0.0      # Abstand Steinmitte -> Scheibe (Stein-Einheiten)
 var wheel_a := 0.0
 var wheel_spin := 0.6
 var state := "play"     # play | eval | done
@@ -58,8 +62,7 @@ var _front: Node2D
 var _sparks: CPUParticles2D
 var _dust: CPUParticles2D
 var _stage: Control
-var _panel: PanelContainer
-var _pressure_bar: ProgressBar
+var _ui: Control        # alles, was beim Schleifen am Rand liegt (Zettel, Schilder)
 var _finish_btn: Button
 var _vignette: ColorRect
 var _dim: ColorRect
@@ -68,10 +71,122 @@ var _dim: ColorRect
 var _ov_phase := ""          # "" | form | size
 var _ov_p := 0.0             # Fortschritt der Einblendung 0..1
 var _ov_a := 1.0             # Deckkraft
-var _res: PanelContainer
-var _res_box: VBoxContainer
+var _slip: Control
+var _slip_box: VBoxContainer
 var _alpha_end := 0.0
+var _holder_a := 1.0
+var _name_edit: LineEdit
 
+static var _serif: Font
+static var _serif_bold: Font
+static var _serif_italic: Font
+
+# ------------------------------------------------------------------ Schrift & Laden-Look
+static func serif(bold: bool = false, italic: bool = false) -> Font:
+	if _serif == null:
+		for v in [[false, false], [true, false], [false, true]]:
+			var f := SystemFont.new()
+			f.font_names = PackedStringArray(["Palatino Linotype", "Book Antiqua", "Georgia", "Times New Roman", "serif"])
+			f.font_weight = 700 if v[0] else 400
+			f.font_italic = v[1]
+			f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+			if v[0]:
+				_serif_bold = f
+			elif v[1]:
+				_serif_italic = f
+			else:
+				_serif = f
+	if bold:
+		return _serif_bold
+	return _serif_italic if italic else _serif
+
+static func ink_label(text: String, size: int, col: Color = INK, bold: bool = false, italic: bool = false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", serif(bold, italic))
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+## Holzschild als Knopf. Ohne Bild: dunkles Holz als Fläche.
+static func plaque(text: String, size: int = 22) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", serif(true))
+	b.add_theme_font_size_override("font_size", size)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(k, Color("#f3e3c3"))
+	b.add_theme_color_override("font_outline_color", Color(0.12, 0.07, 0.03, 0.9))
+	b.add_theme_constant_override("outline_size", 4)
+	var tex := Data.tex("ui_plaque")
+	var states := {"normal": Color(0.62, 0.5, 0.42), "hover": Color(0.75, 0.62, 0.52), "pressed": Color(0.48, 0.38, 0.32), "disabled": Color(0.4, 0.36, 0.34)}
+	for k in states:
+		var sb: StyleBox
+		if tex:
+			var st := StyleBoxTexture.new()
+			st.texture = tex
+			st.texture_margin_left = tex.get_width() * 0.12
+			st.texture_margin_right = tex.get_width() * 0.12
+			st.texture_margin_top = tex.get_height() * 0.2
+			st.texture_margin_bottom = tex.get_height() * 0.2
+			st.modulate_color = states[k]
+			sb = st
+		else:
+			var sf := StyleBoxFlat.new()
+			sf.bg_color = Color("#4a2f1c") * states[k]
+			sf.set_corner_radius_all(6)
+			sf.border_color = Color("#2a190d")
+			sf.set_border_width_all(2)
+			sb = sf
+		sb.content_margin_left = 26
+		sb.content_margin_right = 26
+		sb.content_margin_top = 10
+		sb.content_margin_bottom = 12
+		b.add_theme_stylebox_override(k, sb)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.mouse_entered.connect(func(): Sfx.play("hover", 0.8, -10.0))
+	b.pressed.connect(func(): Sfx.play("click", 0.8, -4.0))
+	return b
+
+## Ein Stück Pergament (Bild) mit einem Inhalts-Container darauf.
+func _parchment(pos: Vector2, size: Vector2, rot_deg: float, margin: Vector4) -> Dictionary:
+	var root := Control.new()
+	root.position = pos
+	root.size = size
+	root.pivot_offset = size / 2.0
+	root.rotation_degrees = rot_deg
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tex := Data.tex("ui_parchment")
+	if tex:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_SCALE
+		tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(tr)
+	else:
+		var cr := ColorRect.new()
+		cr.color = Color("#efe1c0")
+		cr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		root.add_child(cr)
+	var m := MarginContainer.new()
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	m.add_theme_constant_override("margin_left", int(margin.x))
+	m.add_theme_constant_override("margin_top", int(margin.y))
+	m.add_theme_constant_override("margin_right", int(margin.z))
+	m.add_theme_constant_override("margin_bottom", int(margin.w))
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(m)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_child(v)
+	return {"root": root, "box": v}
+
+# ------------------------------------------------------------------ Aufbau
 func setup(st: Dictionary) -> void:
 	stone = st
 	shape = Data.shape_of(st)
@@ -91,7 +206,7 @@ func setup(st: Dictionary) -> void:
 	alpha = float(st.get("alpha", randf() * 360.0))
 	_last_index = floori(alpha / INDEX_STEP)
 	speed_k = Data.TIER_SPEED[clampi(int(st.grade), 1, 3)]
-	wheel_h = Data.max_proj(r, fposmod(90.0 - alpha, 360.0)) + 10.0
+	wheel_h = Data.max_proj(r, fposmod(90.0 - alpha, 360.0)) + LIFT
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -111,15 +226,15 @@ func _ready() -> void:
 	_stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_stage.gui_input.connect(_stage_input)
 	add_child(_stage)
+	_wheel = Node2D.new()
+	_wheel.draw.connect(_draw_wheel)
+	_stage.add_child(_wheel)
 	_rig = Node2D.new()
-	_rig.position = GEM_CENTER
+	_rig.position = _rig_pos()
 	_stage.add_child(_rig)
 	_back = Node2D.new()
 	_back.draw.connect(_draw_back)
 	_rig.add_child(_back)
-	_wheel = Node2D.new()
-	_wheel.draw.connect(_draw_wheel)
-	_rig.add_child(_wheel)
 	_gem = GemRenderer.new()
 	_gem.unit_scale = us
 	_gem.set_stone(r, Data.GEM_TYPES[stone.type].color, mask)
@@ -128,9 +243,11 @@ func _ready() -> void:
 	_front.draw.connect(_draw_front)
 	_rig.add_child(_front)
 	_sparks = _make_sparks()
-	_rig.add_child(_sparks)
+	_stage.add_child(_sparks)
 	_dust = _make_dust()
-	_rig.add_child(_dust)
+	_stage.add_child(_dust)
+	_sparks.position = WHEEL_TOP
+	_dust.position = WHEEL_TOP
 
 	_vignette = ColorRect.new()
 	var vm := ShaderMaterial.new()
@@ -140,91 +257,72 @@ func _ready() -> void:
 	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_vignette)
 
-	_build_panel()
+	_build_ui()
 	Sfx.loop("wheel_hum", -14.0, 0.8)
 	Sfx.play("whoosh", 0.9, -6.0)
 	_gem.scale = Vector2(0.6, 0.6)
 	_gem.create_tween().tween_property(_gem, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-func _build_panel() -> void:
-	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", UI.box(Color(0.98, 0.96, 0.91, 0.94), 26, Color("#e8dfcc"), 3, 22, 16))
-	_panel.position = Vector2(850, 24)
-	_panel.size = Vector2(406, 672)
-	add_child(_panel)
-	var v := UI.vbox(10)
-	_panel.add_child(v)
-	var gt: Dictionary = Data.GEM_TYPES[stone.type]
-	var head := UI.hbox(10)
-	head.add_child(GemIcon.make(stone, 54))
-	var hv := UI.vbox(0)
-	hv.add_child(UI.label("Roh-" + gt.name, 28, UI.INK, false, true))
-	hv.add_child(UI.label("%s %s   ·   %s" % [Data.stars(stone.grade), Data.TIERS[stone.grade], gt.label], 14, UI.SOFT))
-	head.add_child(hv)
-	v.add_child(head)
-	v.add_child(HSeparator.new())
-	# Der Auftrag: nur die Form, klein und für sich. Kein Hinweis, wo oder wie tief.
-	v.add_child(UI.label("Auftrag", 15, UI.SOFT))
-	var order := UI.hbox(14)
+func _rig_pos() -> Vector2:
+	return WHEEL_TOP - Vector2(0, wheel_h * us)
+
+func _build_ui() -> void:
+	_ui = Control.new()
+	_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_ui)
+	# Auftragszettel: nur die Form.
+	var p := _parchment(Vector2(990, 40), Vector2(240, 300), 2.5, Vector4(34, 34, 34, 40))
+	_ui.add_child(p.root)
+	var head := ink_label("Auftrag", 22, INK_SOFT, false, true)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.box.add_child(head)
 	var icon := Control.new()
-	icon.custom_minimum_size = Vector2(110, 96)
+	icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.draw.connect(_draw_order_icon.bind(icon))
-	order.add_child(icon)
-	var ov := UI.vbox(2)
-	ov.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ov.add_child(UI.label(shape.name, 26, UI.INK, false, true))
-	ov.add_child(UI.label(shape.desc, 14, UI.SOFT, true))
-	order.add_child(ov)
-	v.add_child(order)
-	v.add_child(UI.label("Bewertet wird erst am Ende: wie genau die Form sitzt (Drehung egal) und wie viel vom Rohling du dabei behalten hast.", 13, UI.SOFT, true))
-	v.add_child(HSeparator.new())
-	v.add_child(UI.label("Druck", 15, UI.SOFT))
-	_pressure_bar = ProgressBar.new()
-	_pressure_bar.show_percentage = false
-	_pressure_bar.max_value = 1.0
-	_pressure_bar.step = 0.001
-	_pressure_bar.custom_minimum_size.y = 14
-	_pressure_bar.add_theme_stylebox_override("background", UI.box(Color(0, 0, 0, 0.1), 7, Color(), 0, 0))
-	_pressure_bar.add_theme_stylebox_override("fill", UI.box(UI.WARM, 7, Color(), 0, 0))
-	v.add_child(_pressure_bar)
-	v.add_child(UI.label("Drehen: Stein ziehen · Mausrad · A / D\nSchleifen: Leertaste · rechte Maustaste halten\nUmschalt gedrückt halten = fein drehen / fein schleifen", 13, UI.SOFT, true))
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(spacer)
-	var hold := UI.button("Schleifen  (halten)", Callable(), "warm", 24)
-	hold.custom_minimum_size.y = 70
+	p.box.add_child(icon)
+	# Schilder unten rechts
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	col.position = Vector2(1000, 500)
+	col.size = Vector2(240, 0)
+	_ui.add_child(col)
+	var hold := plaque("Schleifen", 26)
+	hold.custom_minimum_size.y = 76
 	hold.button_down.connect(_set_btn_grind.bind(true))
 	hold.button_up.connect(_set_btn_grind.bind(false))
-	v.add_child(hold)
-	var row := UI.hbox(10)
-	var bq := UI.button("Zurück", _cancel, "alt", 18)
-	_finish_btn = UI.button("Fertig – bewerten", _finish_pressed, "gold", 20)
+	col.add_child(hold)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var bq := plaque("Zurück", 18)
+	_finish_btn = plaque("Fertig", 20)
 	bq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_finish_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_finish_btn.size_flags_stretch_ratio = 1.8
-	bq.custom_minimum_size.y = 56
-	_finish_btn.custom_minimum_size.y = 56
+	_finish_btn.size_flags_stretch_ratio = 1.3
+	bq.pressed.connect(_cancel)
+	_finish_btn.pressed.connect(_finish_pressed)
 	row.add_child(bq)
 	row.add_child(_finish_btn)
-	v.add_child(row)
-	_panel.position.x = 930
-	_panel.modulate.a = 0
-	var tw := _panel.create_tween().set_parallel()
-	tw.tween_property(_panel, "position:x", 850.0, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_panel, "modulate:a", 1.0, 0.3)
+	col.add_child(row)
+	# Tastenhinweis, ganz leise
+	var keys := ink_label("A / D  drehen     Leertaste  schleifen     Shift  fein", 14, Color(1, 0.94, 0.85, 0.4), false, true)
+	keys.position = Vector2(24, 690)
+	_ui.add_child(keys)
+	_ui.modulate.a = 0.0
+	_ui.create_tween().tween_property(_ui, "modulate:a", 1.0, 0.4)
 
 func _draw_order_icon(c: Control) -> void:
-	var col: Color = Data.GEM_TYPES[stone.type].color
 	var vs := GemEval.vertices(shape.facets, 0.0, 1.0)
 	var m := 0.0
 	for p in vs:
 		m = maxf(m, maxf(absf(p.x) / (c.size.x * 0.5), absf(p.y) / (c.size.y * 0.5)))
 	var pts := PackedVector2Array()
 	for p in vs:
-		pts.append(c.size / 2.0 + p / m * 0.86)
-	c.draw_colored_polygon(pts, Color(col, 0.35))
+		pts.append(c.size / 2.0 + p / m * 0.8)
+	c.draw_colored_polygon(pts, Color(Data.GEM_TYPES[stone.type].color, 0.18))
 	pts.append(pts[0])
-	c.draw_polyline(pts, col.darkened(0.25), 3.0, true)
+	c.draw_polyline(pts, INK, 2.5, true)
 
 func _set_btn_grind(v: bool) -> void:
 	_btn_grind = v
@@ -236,8 +334,8 @@ func _make_sparks() -> CPUParticles2D:
 	p.lifetime = 0.55
 	p.emitting = false
 	p.local_coords = false
-	p.direction = Vector2(0, -1)
-	p.spread = 75.0
+	p.direction = Vector2(-1, -0.6)
+	p.spread = 40.0
 	p.gravity = Vector2(0, 1400)
 	p.initial_velocity_min = 260.0
 	p.initial_velocity_max = 620.0
@@ -275,20 +373,16 @@ func _make_dust() -> CPUParticles2D:
 	p.color_ramp = g
 	return p
 
-func _burst(pos: Vector2, col: Color, amount: int, speed: float, gravity: float = 0.0, soft: bool = true) -> void:
+func _burst(pos: Vector2, col: Color, amount: int, speed: float, gravity: float = 0.0) -> void:
 	var p := CPUParticles2D.new()
 	p.amount = amount
 	p.lifetime = 0.9
 	p.one_shot = true
 	p.explosiveness = 1.0
 	p.local_coords = false
-	if soft:
-		p.texture = UI.radial_tex()
-		p.scale_amount_min = 0.06
-		p.scale_amount_max = 0.22
-	else:
-		p.scale_amount_min = 3.0
-		p.scale_amount_max = 6.0
+	p.texture = UI.radial_tex()
+	p.scale_amount_min = 0.06
+	p.scale_amount_max = 0.22
 	p.spread = 180.0
 	p.gravity = Vector2(0, gravity)
 	p.initial_velocity_min = speed * 0.4
@@ -342,6 +436,7 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	if state == "play":
 		_play_step(dt)
+		_rig.position = _rig_pos()
 	_stage.position = _shake.update(dt)
 	wheel_a += dt * wheel_spin
 	_gem.rot_deg = alpha
@@ -355,7 +450,7 @@ func _process(dt: float) -> void:
 	if _confirm_t > 0.0:
 		_confirm_t -= dt
 		if _confirm_t <= 0.0 and state == "play":
-			_finish_btn.text = "Fertig – bewerten"
+			_finish_btn.text = "Fertig"
 
 func _play_step(dt: float) -> void:
 	var fine := Input.is_physical_key_pressed(KEY_SHIFT)
@@ -394,39 +489,37 @@ func _play_step(dt: float) -> void:
 			var ramp := minf(1.0, grind_t / 1.4)
 			speed = (7.0 + 33.0 * ramp * ramp) * speed_k
 			pressure = ramp
-		if hh == null or hh > proj:
-			hh = proj
-		hh = maxf(hh - speed * dt, MIN_H)
+		# Erst absenken bis zur Scheibe, dann frisst sie sich hinein.
+		if hh == null:
+			hh = wheel_h
+		if hh > proj:
+			hh = maxf(proj, hh - 90.0 * dt)
+		else:
+			hh = maxf(hh - speed * dt, MIN_H)
 		if hh < proj:
 			_stroke_cut = true
 			_cut_any = true
-		Data.apply_cut(r, mask, phi, hh)
+			Data.apply_cut(r, mask, phi, hh)
 		wheel_h = hh
 		wheel_spin = lerpf(wheel_spin, 14.0, dt * 3.0)
 		_sparks.emitting = _stroke_cut
 		_dust.emitting = _stroke_cut
-		var contact := Vector2(0, wheel_h * us)
-		_sparks.position = contact
-		_dust.position = contact
 		_sparks.speed_scale = 0.8 + pressure * 0.8
-		_shake.add(dt * (0.2 + pressure * 0.8))
-		Sfx.loop("grind_loop", lerpf(-12.0, -2.0, pressure), 0.85 + pressure * 0.45)
+		if _stroke_cut:
+			_shake.add(dt * (0.2 + pressure * 0.8))
+			Sfx.loop("grind_loop", lerpf(-12.0, -2.0, pressure), 0.85 + pressure * 0.45)
 		Sfx.loop("wheel_hum", -10.0, 1.0 + pressure * 0.4)
 	else:
 		hh = null
-		wheel_h = lerpf(wheel_h, proj + 10.0, 1.0 - exp(-dt * 10.0))
+		_stroke_cut = false
+		wheel_h = lerpf(wheel_h, proj + LIFT, 1.0 - exp(-dt * 8.0))
 		wheel_spin = lerpf(wheel_spin, 0.8, dt * 2.0)
 		pressure = lerpf(pressure, 0.0, dt * 6.0)
 		_sparks.emitting = false
 		_dust.emitting = false
 		Sfx.stop_loop("grind_loop")
 		Sfx.loop("wheel_hum", -14.0, 0.8)
-	# Spannung wächst mit dem Druck – nicht mit der Nähe zu einem Ziel (das kennt das Spiel nicht vor).
-	_tension = lerpf(_tension, pressure if grinding else 0.0, 1.0 - exp(-dt * 4.0))
-	_rig.scale = Vector2.ONE * (1.0 + _tension * 0.04)
-	_pressure_bar.value = pressure
-	var fill: StyleBoxFlat = _pressure_bar.get_theme_stylebox("fill")
-	fill.bg_color = UI.WARM.lerp(UI.ROSE, pressure)
+	_tension = lerpf(_tension, pressure if _stroke_cut else 0.0, 1.0 - exp(-dt * 4.0))
 
 func _start_grind() -> void:
 	grinding = true
@@ -439,11 +532,19 @@ func _draw_back() -> void:
 	var t := UI.radial_tex()
 	_back.draw_texture_rect(t, Rect2(-330, -330, 660, 660), false, Color(1, 0.85, 0.6, 0.22))
 	_back.draw_texture_rect(t, Rect2(-240, -240, 480, 480), false, Color(col, 0.25 + 0.2 * _tension))
+	if state == "play" or _holder_a > 0.0:
+		# Kittstock: hält den Stein von oben und drückt ihn auf die Scheibe.
+		var a := _holder_a
+		_back.draw_rect(Rect2(-13, -900, 26, 900), Color(0.33, 0.21, 0.12, a))
+		_back.draw_rect(Rect2(-13, -900, 8, 900), Color(0.48, 0.32, 0.19, a))
+		_back.draw_rect(Rect2(-18, -70, 36, 18), Color(0.62, 0.48, 0.24, a))
+		_back.draw_rect(Rect2(-18, -70, 36, 5), Color(0.82, 0.68, 0.38, a))
+		_back.draw_circle(Vector2.ZERO, 22.0, Color(0.22, 0.14, 0.08, a))
 
 func _draw_wheel() -> void:
 	var c := _wheel
-	var wc := Vector2(0, wheel_h * us + WHEEL_R * 1.7 + wheel_drop)
-	var rad := WHEEL_R * 1.7
+	var wc := WHEEL_TOP + Vector2(0, WHEEL_RAD + wheel_drop)
+	var rad := WHEEL_RAD
 	var tex := Data.tex("obj_wheel")
 	c.draw_texture_rect(UI.radial_tex(), Rect2(wc - Vector2(rad, rad) * 1.25, Vector2(rad, rad) * 2.5), false, Color(0, 0, 0, 0.35))
 	if tex:
@@ -510,6 +611,7 @@ func _draw_front() -> void:
 		# Abweichung pro Seite als Zahl, wo es wirklich daneben liegt.
 		if _ov_p >= 1.0:
 			var fd: Array = fit.facet_dev
+			var font := serif(true)
 			for k in shape.facets.size():
 				var d: float = fd[k]
 				if absf(d) < 0.015:
@@ -517,12 +619,11 @@ func _draw_front() -> void:
 				var phi := deg_to_rad(float(shape.facets[k][0]) + fit.rot)
 				var h: float = fit.s * float(shape.facets[k][1])
 				var pos := _to_view(center + Vector2.from_angle(phi) * (h + 26.0 / us))
-				var txt := "%+d %%" % roundi(d * 100.0)
-				var col := Color(1.0, 0.45, 0.45) if d < 0.0 else Color(1.0, 0.8, 0.35)
-				var font := UI.font_head()
-				var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-				c.draw_string_outline(font, pos + Vector2(-w / 2.0, 7), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color(0, 0, 0, 0.8 * _ov_a))
-				c.draw_string(font, pos + Vector2(-w / 2.0, 7), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(col, _ov_a))
+				var txt := "%+d" % roundi(d * 100.0)
+				var col := Color(1.0, 0.5, 0.5) if d < 0.0 else Color(1.0, 0.82, 0.4)
+				var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+				c.draw_string_outline(font, pos + Vector2(-w / 2.0, 8), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.8 * _ov_a))
+				c.draw_string(font, pos + Vector2(-w / 2.0, 8), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(col, _ov_a))
 	elif _ov_phase == "size":
 		# Rohling (wie er ankam) und der größte Stein, der darin gesteckt hätte.
 		var rp := PackedVector2Array()
@@ -574,7 +675,7 @@ func _finish_pressed() -> void:
 		return
 	if _confirm_t <= 0.0:
 		_confirm_t = 3.0
-		_finish_btn.text = "Sicher? Nochmal klicken"
+		_finish_btn.text = "Sicher?"
 		Juice.pulse(_finish_btn, 1.08)
 		return
 	_finish()
@@ -611,52 +712,51 @@ func _wait(t: float) -> void:
 func _evaluate_show(gem: Dictionary) -> void:
 	var fit: Dictionary = ev.fit
 	var sym: float = shape.sym
-	# Am Ende so drehen, dass die Form aufrecht steht wie im Auftrag.
+	# Am Ende so drehen, dass die Form aufrecht steht wie auf dem Auftragszettel.
 	var disp := alpha + float(fit.rot)
 	var delta := -(fposmod(disp + sym / 2.0, sym) - sym / 2.0)
 	_alpha_end = alpha + 360.0 + delta
 	Sfx.play("whoosh", 0.8)
-	var target_pos := Vector2(410, 385)
 	var tw := create_tween().set_parallel()
-	tw.tween_property(_panel, "modulate:a", 0.0, 0.3)
-	tw.tween_property(_panel, "position:x", 960.0, 0.4)
-	tw.tween_property(self, "wheel_drop", 600.0, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(_ui, "modulate:a", 0.0, 0.3)
+	tw.tween_property(self, "_holder_a", 0.0, 0.4)
+	tw.tween_property(self, "wheel_drop", 500.0, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_property(_dim, "color:a", 0.8, 0.6)
-	tw.tween_property(_rig, "position", target_pos, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(_rig, "scale", Vector2(1.08, 1.08), 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(_rig, "position", Vector2(430, 400), 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(_rig, "scale", Vector2(1.05, 1.05), 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(self, "alpha", _alpha_end, 1.6).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	await tw.finished
 	alpha = _alpha_end
-	await _wait(0.5)
+	_ui.visible = false
+	await _wait(0.4)
 
-	# Ergebnis-Tafel rechts
-	_res = PanelContainer.new()
-	_res.add_theme_stylebox_override("panel", UI.box(Color(0.1, 0.08, 0.07, 0.86), 22, Color(1, 1, 1, 0.08), 2, 22, 14))
-	_res.position = Vector2(800, 28)
-	_res.custom_minimum_size = Vector2(450, 0)
-	add_child(_res)
-	_res_box = UI.vbox(6)
-	_res.add_child(_res_box)
-	var title := _wlabel("Auswertung  ·  " + shape.name, 22, Color(1, 1, 1, 0.7), true)
-	_res_box.add_child(title)
-	Juice.appear(_res, 0.0, 20.0)
+	# Gutachten: ein Zettel, wenige Zahlen.
+	var p := _parchment(Vector2(890, 60), Vector2(340, 470), -1.5, Vector4(46, 46, 46, 50))
+	_slip = p.root
+	_slip_box = p.box
+	add_child(_slip)
+	var head := ink_label("Gutachten", 26, INK_SOFT, false, true)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_slip_box.add_child(head)
+	_slip_box.add_child(_ink_rule())
+	_slip.modulate.a = 0.0
+	_slip.position.y += 30
+	var sp := create_tween().set_parallel()
+	sp.tween_property(_slip, "modulate:a", 1.0, 0.35)
+	sp.tween_property(_slip, "position:y", _slip.position.y - 30, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	Sfx.play("whoosh", 1.4, -10.0)
 	await _wait(0.5)
 
 	# ---------- 1. Form
 	_ov_phase = "form"
 	_ov_a = 1.0
 	_ov_p = 0.0
-	Sfx.play("whoosh", 1.3, -8.0)
 	var ow := create_tween()
 	ow.tween_property(self, "_ov_p", 1.0, 1.4 / _spd).set_trans(Tween.TRANS_SINE)
-	var form_row := _score_row("Form", "Wie genau sitzt die Zielform?")
+	var form_num := _score_line("Form", "")
 	await ow.finished
-	await _count_to(form_row, ev.shape, 1.3)
-	for note in _form_notes():
-		_res_box.add_child(_note(note))
-		Sfx.play("tink", 1.2, -10.0)
-		await _wait(0.45)
-	await _wait(1.6)
+	await _count_to(form_num, ev.shape, 1.2)
+	await _wait(1.8)
 
 	# ---------- 2. Größe
 	var fade := create_tween()
@@ -665,111 +765,97 @@ func _evaluate_show(gem: Dictionary) -> void:
 	_ov_phase = "size"
 	_ov_p = 0.0
 	_ov_a = 1.0
-	Sfx.play("whoosh", 1.0, -8.0)
 	var sw := create_tween()
 	sw.tween_property(self, "_ov_p", 1.0, 1.1 / _spd).set_trans(Tween.TRANS_SINE)
-	var size_row := _score_row("Größe", "%s ct von möglichen %s ct" % [_ct(ev.ct), _ct(ev.ct_max)])
+	var size_num := _score_line("Größe", "%s / %s ct" % [_ct(ev.ct), _ct(ev.ct_max)])
 	await sw.finished
-	await _count_to(size_row, ev.size, 1.3)
-	for note in _size_notes():
-		_res_box.add_child(_note(note))
-		Sfx.play("tink", 1.2, -10.0)
-		await _wait(0.45)
-	await _wait(1.4)
+	await _count_to(size_num, ev.size, 1.2)
+	await _wait(1.5)
 
-	# ---------- 3. Gesamt: Balken läuft durch die Seltenheiten
-	_res_box.add_child(HSeparator.new())
-	var total_lbl := _wlabel("Gesamt", 18, Color(1, 1, 1, 0.75), true)
-	_res_box.add_child(total_lbl)
+	# ---------- 3. Gesamt: Zeiger läuft durch die Seltenheiten und bremst
+	_slip_box.add_child(_ink_rule())
 	var bar := Control.new()
-	bar.custom_minimum_size = Vector2(400, 58)
+	bar.custom_minimum_size = Vector2(240, 30)
 	bar.set_meta("v", 0.0)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.draw.connect(_draw_total_bar.bind(bar))
-	_res_box.add_child(bar)
-	await _wait(0.4)
+	_slip_box.add_child(bar)
+	await _wait(0.3)
 	await _sweep_total(bar, ev.total)
 	await _stamp_rarity(gem)
 	_show_result_ui(gem)
 
-## Eine Zeile mit Überschrift, großer Prozentzahl und Balken.
-func _score_row(head: String, sub: String) -> Dictionary:
-	_res_box.add_child(HSeparator.new())
-	var row := UI.hbox(12)
-	var hv := UI.vbox(0)
-	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hv.add_child(_wlabel(head, 26, Color.WHITE, true))
-	hv.add_child(_wlabel(sub, 14, Color(1, 1, 1, 0.65)))
-	row.add_child(hv)
-	var num := _wlabel("0 %", 40, Color.WHITE, true)
-	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	num.custom_minimum_size.x = 120
-	row.add_child(num)
-	_res_box.add_child(row)
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.max_value = 1.0
-	bar.step = 0.001
-	bar.custom_minimum_size.y = 10
-	bar.add_theme_stylebox_override("background", UI.box(Color(1, 1, 1, 0.1), 5, Color(), 0, 0))
-	bar.add_theme_stylebox_override("fill", UI.box(UI.GOLD, 5, Color(), 0, 0))
-	_res_box.add_child(bar)
-	_fade_in(row)
-	return {"num": num, "bar": bar}
+func _ink_rule() -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, 14)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func(): c.draw_line(Vector2(c.size.x * 0.1, 7), Vector2(c.size.x * 0.9, 7), Color(INK, 0.35), 1.5, true))
+	return c
 
-func _count_to(row: Dictionary, v: float, dur: float) -> void:
-	var num: Label = row.num
-	var bar: ProgressBar = row.bar
-	var steps := 36
+## Eine Zeile auf dem Gutachten: Name links, Zahl rechts, darunter klein ein Zusatz.
+func _score_line(name: String, sub: String) -> Label:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var nl := ink_label(name, 26, INK, true)
+	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nl.size_flags_vertical = Control.SIZE_SHRINK_END
+	row.add_child(nl)
+	var num := ink_label("0", 44, INK, true)
+	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	num.custom_minimum_size.x = 100
+	row.add_child(num)
+	_slip_box.add_child(row)
+	_fade_in(row)
+	if sub != "":
+		var sl := ink_label(sub, 16, INK_SOFT, false, true)
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_slip_box.add_child(sl)
+		_fade_in(sl)
+	return num
+
+func _count_to(num: Label, v: float, dur: float) -> void:
+	var steps := 34
 	var shown := -1
 	for i in steps + 1:
 		var x := v * ease(float(i) / steps, 0.35)
-		bar.value = x
 		var p := roundi(x * 100.0)
 		if p != shown:
 			shown = p
-			num.text = "%d %%" % p
+			num.text = str(p)
 			Sfx.play("count", 0.8 + float(i) / steps * 0.7, -10.0, 0.0)
 		await get_tree().create_timer(dur / steps / _spd).timeout
-	var col := _score_color(v)
-	num.add_theme_color_override("font_color", col)
-	var fill: StyleBoxFlat = bar.get_theme_stylebox("fill")
-	fill.bg_color = col
-	Juice.pulse(num, 1.25)
+	num.add_theme_color_override("font_color", _score_ink(v))
+	Juice.pulse(num, 1.2)
 	if v >= 0.9:
 		Sfx.play("good", 1.2, -4.0)
 
-func _score_color(v: float) -> Color:
-	if v >= 0.9: return UI.GOLD
-	if v >= 0.7: return Color("#8fe0b0")
-	if v >= 0.45: return Color("#e8c9a0")
-	return Color("#ff8a80")
+func _score_ink(v: float) -> Color:
+	if v >= 0.9: return Color("#9a6b00")
+	if v >= 0.7: return Color("#2f6b3a")
+	if v >= 0.45: return INK
+	return Color("#9c2a22")
 
-## Gesamtbalken: farbige Abschnitte je Seltenheit, der Zeiger läuft hindurch und bremst am Ende.
+## Skala auf dem Gutachten: Abschnitte je Seltenheit, ein Zeiger läuft hindurch.
 func _draw_total_bar(bar: Control) -> void:
 	var w := bar.size.x
-	var y0 := 16.0
-	var h := 22.0
+	var y0 := 8.0
+	var h := 12.0
 	var v: float = bar.get_meta("v")
 	var rs: Array = Data.RARITIES
-	var font := UI.font_body()
 	for i in rs.size():
 		var x0: float = rs[i].min * w
 		var x1: float = (rs[i + 1].min if i + 1 < rs.size() else 1.0) * w
-		var col: Color = rs[i].color
-		bar.draw_rect(Rect2(x0, y0, x1 - x0, h), Color(col, 0.18))
+		var col: Color = rs[i].color.darkened(0.15)
+		bar.draw_rect(Rect2(x0, y0, x1 - x0, h), Color(col, 0.22))
 		var fx := clampf(v * w, x0, x1)
 		if fx > x0:
-			bar.draw_rect(Rect2(x0, y0, fx - x0, h), col)
+			bar.draw_rect(Rect2(x0, y0, fx - x0, h), Color(col, 0.9))
 		if i > 0:
-			bar.draw_line(Vector2(x0, y0 - 3), Vector2(x0, y0 + h + 3), Color(1, 1, 1, 0.5), 2.0)
-		# Name unter den Abschnitt; passt er nicht hinein, darüber.
-		var label: String = rs[i].name
-		var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		var lx := clampf((x0 + x1 - lw) / 2.0, 0.0, w - lw)
-		var ly := y0 + h + 15 if lw < x1 - x0 - 2 else y0 - 5
-		bar.draw_string(font, Vector2(lx, ly), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(col.lightened(0.2), 0.95))
+			bar.draw_line(Vector2(x0, y0 - 4), Vector2(x0, y0 + h + 4), Color(INK, 0.6), 1.5)
+	bar.draw_rect(Rect2(0, y0, w, h), Color(INK, 0.5), false, 1.0)
 	var px := v * w
-	bar.draw_line(Vector2(px, y0 - 5), Vector2(px, y0 + h + 5), Color.WHITE, 3.0)
+	bar.draw_colored_polygon(PackedVector2Array([Vector2(px - 6, y0 - 9), Vector2(px + 6, y0 - 9), Vector2(px, y0 - 1)]), INK)
+	bar.draw_line(Vector2(px, y0), Vector2(px, y0 + h), INK, 2.0)
 
 func _sweep_total(bar: Control, v: float) -> void:
 	var rs: Array = Data.RARITIES
@@ -798,7 +884,7 @@ func _stamp_rarity(gem: Dictionary) -> void:
 	var rm := ShaderMaterial.new()
 	rm.shader = preload("res://shaders/rays.gdshader")
 	rm.set_shader_parameter("ray_color", col.lightened(0.2))
-	rm.set_shader_parameter("intensity", 0.2 + rr * 0.2)
+	rm.set_shader_parameter("intensity", 0.15 + rr * 0.2)
 	rays.material = rm
 	rays.size = Vector2(900, 900)
 	rays.position = Vector2(-450, -450)
@@ -807,26 +893,38 @@ func _stamp_rarity(gem: Dictionary) -> void:
 	_rig.add_child(rays)
 	_rig.move_child(rays, 0)
 	create_tween().tween_property(rays, "modulate:a", 1.0, 0.6)
-	var fade := create_tween()
-	fade.tween_property(self, "_ov_a", 0.0, 0.4)
+	create_tween().tween_property(self, "_ov_a", 0.0, 0.4)
 	_gem.polish_all = 1.0
 	_gem.set_sparkle(0.3 + rr * 0.15)
 	create_tween().tween_method(_gem.set_sweep, -160.0, 160.0, 0.8).set_trans(Tween.TRANS_SINE)
 	Sfx.play("reveal", 1.0, -2.0, 0.0)
-	var lbl := UI.label(rd.name, 72, col.lightened(0.15), false, true)
-	lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 0.95))
-	lbl.add_theme_constant_override("outline_size", 18)
+	# Siegel aufs Gutachten
+	var seal := _make_seal(col)
+	_slip.add_child(seal)
+	seal.position = Vector2(_slip.size.x / 2.0 - 60, _slip.size.y - 175)
+	seal.pivot_offset = Vector2(60, 60)
+	seal.scale = Vector2(2.6, 2.6)
+	seal.modulate.a = 0.0
+	seal.rotation_degrees = randf_range(-14, 14)
+	# Seltenheit groß über dem Stein
+	var lbl := ink_label(rd.name, 76, col.lightened(0.2), true)
+	lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 0.9))
+	lbl.add_theme_constant_override("outline_size", 8)
+	lbl.add_theme_color_override("font_shadow_color", Color(col, 0.5))
+	lbl.add_theme_constant_override("shadow_offset_y", 0)
+	lbl.add_theme_constant_override("shadow_outline_size", 28)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.size = Vector2(760, 100)
-	lbl.position = Vector2(410 - 380, 40)
+	lbl.position = Vector2(430 - 380, 36)
 	lbl.pivot_offset = lbl.size / 2.0
-	lbl.scale = Vector2(3, 3)
+	lbl.scale = Vector2(2.2, 2.2)
 	lbl.modulate.a = 0.0
-	lbl.rotation = -0.05
 	add_child(lbl)
 	var st := create_tween().set_parallel()
 	st.tween_property(lbl, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	st.tween_property(lbl, "modulate:a", 1.0, 0.12)
+	st.tween_property(seal, "scale", Vector2.ONE, 0.2).set_delay(0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	st.tween_property(seal, "modulate:a", 1.0, 0.1).set_delay(0.08)
 	await st.finished
 	Sfx.play("stamp")
 	_shake.add(0.4 + rr * 0.15)
@@ -837,98 +935,41 @@ func _stamp_rarity(gem: Dictionary) -> void:
 		Juice.hitstop(get_tree(), 0.08)
 	elif rr >= 2:
 		Sfx.play("good", 1.1)
-	# Werte des Steins
 	await _wait(0.35)
-	var stat := _wlabel("%s  ·  %s" % [Data.GEM_TYPES[gem.type].name, Data.gem_desc(gem)], 26, col.lightened(0.35), true)
+	var stat := ink_label(Data.gem_desc(gem), 28, Color("#f3e3c3"), false, true)
+	stat.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 0.85))
+	stat.add_theme_constant_override("outline_size", 6)
 	stat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stat.size = Vector2(760, 40)
-	stat.position = Vector2(410 - 380, 130)
+	stat.position = Vector2(430 - 380, 128)
 	add_child(stat)
-	Juice.appear(stat, 0.0, 10.0)
-	if rr + 1 < Data.RARITIES.size():
-		var miss := roundi((float(Data.RARITIES[rr + 1].min) - float(ev.total)) * 100.0)
-		_res_box.add_child(_note("Gesamt %d %%  ·  bis %s fehlten %d Punkte." % [roundi(ev.total * 100.0), Data.RARITIES[rr + 1].name, maxi(1, miss)]))
-	else:
-		_res_box.add_child(_note("Gesamt %d %%  ·  höchste Seltenheit!" % roundi(ev.total * 100.0)))
+	_fade_in(stat)
 	await _wait(0.3)
 
-# ------------------------------------------------------------------ Rückmeldung in Worten
-const DIRS := ["rechts", "unten rechts", "unten", "unten links", "links", "oben links", "oben", "oben rechts"]
-
-func _dir_word(phi_stone: float) -> String:
-	var a := fposmod(phi_stone + alpha, 360.0)
-	return DIRS[posmod(roundi(a / 45.0), 8)]
-
-func _form_notes() -> Array:
-	var out: Array = []
-	var fit: Dictionary = ev.fit
-	var fd: Array = fit.facet_dev
-	var order: Array = range(fd.size())
-	order.sort_custom(func(a, b): return absf(fd[a]) > absf(fd[b]))
-	var n := 0
-	for k in order:
-		var d: float = fd[k]
-		if absf(d) < 0.02 or n >= 3:
-			break
-		var where := _dir_word(float(shape.facets[k][0]) + float(fit.rot))
-		if d < 0.0:
-			out.append("Seite %s zu tief geschliffen (%d %%)." % [where, roundi(d * 100.0)])
-		else:
-			out.append("Seite %s steht noch über (+%d %%)." % [where, roundi(d * 100.0)])
-		n += 1
-	if shape.name == Data.SHAPES.smaragd.name:
-		# Verhältnis lang : kurz aus den gemessenen Seitenabständen
-		var a := (1.5 + (float(fd[0]) + float(fd[4])) * 0.5)
-		var b := (1.0 + (float(fd[2]) + float(fd[6])) * 0.5)
-		var ratio := a / b
-		if absf(ratio - 1.5) > 0.04:
-			out.append("Verhältnis %.2f : 1 statt 1,50 : 1." % ratio)
-	if float(ev.crust) > 0.04:
-		out.append("An %d %% des Umrisses ist noch rohe Kruste." % roundi(float(ev.crust) * 100.0))
-	if out.is_empty():
-		if float(fit.rms) < 0.015:
-			out.append("Saubere, gleichmäßige Seiten. Kaum eine Abweichung.")
-		else:
-			out.append("Viele kleine Abweichungen, keine einzelne große.")
-	return out
-
-func _size_notes() -> Array:
-	var out: Array = []
-	var sz: float = ev.size
-	var fit: Dictionary = ev.fit
-	var mx: Dictionary = ev.max
-	if sz >= 0.97:
-		out.append("Fast alles herausgeholt, was im Rohling steckte.")
-	elif sz >= 0.85:
-		out.append("Etwas mehr abgetragen als nötig.")
+## Wachssiegel in der Farbe der Seltenheit (Bild, sonst gezeichnet).
+func _make_seal(col: Color) -> Control:
+	var c := Control.new()
+	c.size = Vector2(120, 120)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tex := Data.tex("ui_seal")
+	if tex:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tr.modulate = col.lerp(Color(0.55, 0.1, 0.1), 0.15)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(tr)
 	else:
-		out.append("Deutlich mehr abgetragen als nötig. Gold gestrichelt: so groß wäre es gegangen.")
-	if sz < 0.92:
-		var sym: float = shape.sym
-		var drot := absf(fposmod(float(fit.rot) - float(mx.rot) + sym / 2.0, sym) - sym / 2.0)
-		if drot > 6.0:
-			out.append("Anders gedreht hätte die Form mehr Platz im Rohling gehabt.")
-	var mean := 0.0
-	for v in rough:
-		mean += float(v) / 360.0
-	if mean < 88.0:
-		out.append("Kleiner Rohling: mehr als %s ct war nicht drin. Bewertet wird nur, was möglich war." % _ct(ev.ct_max))
-	return out
+		c.draw.connect(func():
+			c.draw_circle(Vector2(60, 60), 54, col.darkened(0.2))
+			c.draw_circle(Vector2(60, 60), 40, col)
+			c.draw_arc(Vector2(60, 60), 46, 0, TAU, 48, col.darkened(0.35), 3.0, true))
+	return c
 
 func _ct(v: float) -> String:
 	return ("%.1f" % v).replace(".", ",")
-
-func _wlabel(text: String, size: int, col: Color, head: bool = false) -> Label:
-	var l := UI.label(text, size, col, false, head)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
-	l.add_theme_constant_override("outline_size", 4)
-	return l
-
-func _note(text: String) -> Label:
-	var l := UI.label("·  " + text, 16, Color(1, 1, 1, 0.88), true)
-	l.custom_minimum_size.x = 400
-	_fade_in(l)
-	return l
 
 ## Einblenden ohne Positions-Animation (Kinder von Containern dürfen nicht verschoben werden).
 func _fade_in(c: CanvasItem) -> void:
@@ -936,25 +977,36 @@ func _fade_in(c: CanvasItem) -> void:
 	c.create_tween().tween_property(c, "modulate:a", 1.0, 0.25)
 
 # ------------------------------------------------------------------ Abschluss
-var _name_edit: LineEdit
-
 func _show_result_ui(gem: Dictionary) -> void:
 	state = "done"
-	_res_box.add_child(HSeparator.new())
-	var row := UI.hbox(10)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	col.position = Vector2(905, 560)
+	col.size = Vector2(310, 0)
+	add_child(col)
 	if int(gem.rarity) >= 3:
 		_name_edit = LineEdit.new()
 		_name_edit.max_length = 22
-		_name_edit.placeholder_text = "Ein solcher Stein braucht einen Namen …"
-		_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(_name_edit)
-	else:
-		var hint := _wlabel("Ab Episch darfst du den Stein benennen.", 14, Color(1, 1, 1, 0.6))
-		hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(hint)
-	row.add_child(UI.button("Weiter", _result_done.bind(gem), "gold", 22))
-	_res_box.add_child(row)
-	_fade_in(row)
+		_name_edit.placeholder_text = "Name …"
+		_name_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_name_edit.add_theme_font_override("font", serif(false, true))
+		_name_edit.add_theme_font_size_override("font_size", 22)
+		_name_edit.add_theme_color_override("font_color", Color("#f3e3c3"))
+		_name_edit.add_theme_color_override("font_placeholder_color", Color(1, 0.94, 0.85, 0.4))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0.35)
+		sb.border_color = Color(1, 0.9, 0.7, 0.35)
+		sb.border_width_bottom = 2
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
+		_name_edit.add_theme_stylebox_override("normal", sb)
+		_name_edit.add_theme_stylebox_override("focus", sb)
+		col.add_child(_name_edit)
+	var b := plaque("Weiter", 22)
+	b.custom_minimum_size.y = 60
+	b.pressed.connect(_result_done.bind(gem))
+	col.add_child(b)
+	_fade_in(col)
 	if _name_edit:
 		_name_edit.grab_focus()
 

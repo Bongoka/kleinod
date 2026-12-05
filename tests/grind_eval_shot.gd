@@ -32,6 +32,13 @@ func _ready() -> void:
 		add_child(bench)
 		await get_tree().create_timer(0.6).timeout
 		_shot("%d_a_start" % idx)
+		if idx == 0:
+			bench._btn_grind = true
+			await get_tree().create_timer(1.0).timeout
+			_shot("0_a_hold")
+			bench._btn_grind = false
+			await get_tree().create_timer(0.6).timeout
+			_shot("0_a_lifted")
 		var shape: Dictionary = bench.shape
 		var mx := GemEval.max_fit(bench.rough, shape)
 		var k := 0.93 - idx * 0.04
