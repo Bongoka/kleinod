@@ -18,16 +18,22 @@ from scipy import ndimage
 
 SRC = "G:/Comfy-Desktop/ComfyUI-Shared/output"
 DST = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "sprites")
-MAX_SIDE = {"hero_finn_work": 360, "obj_pickaxe": 400, "obj_axe_": 360, "tree_": 640, "log_": 160, "fish_": 320, "obj_backpack": 440, "obj_cloth": 200, "obj_boot": 260, "obj_barrel": 520, "obj_lock": 520, "obj_cauldron": 520, "ing_": 160, "obj_blade": 900, "obj_tablet": 900, "obj_anvil": 560, "obj_crucible": 420, "obj_bellows": 420, "obj_hammer": 320, "ore_": 192, "bld_": 384, "enemy_beetle": 384, "enemy_moth_queen": 384, "ui_parchment": 720, "ui_plaque": 512, "ui_seal": 256, "gem_": 512}
+MAX_SIDE = {"house_": 512, "house_trunk": 640, "trunk_giant_": 640, "deco_": 300, "deco_lily": 160, "fg_branch_": 720, "hero_finn_work": 360, "obj_pickaxe": 400, "obj_axe_": 360, "tree_": 640, "log_": 160, "fish_": 320, "obj_backpack": 440, "obj_cloth": 200, "obj_boot": 260, "obj_barrel": 520, "obj_lock": 520, "obj_cauldron": 520, "ing_": 160, "obj_blade": 900, "obj_tablet": 900, "obj_anvil": 560, "obj_crucible": 420, "obj_bellows": 420, "obj_hammer": 320, "ore_": 192, "bld_": 384, "enemy_beetle": 384, "enemy_moth_queen": 384, "ui_parchment": 720, "ui_plaque": 512, "ui_seal": 256, "gem_": 512}
 DEFAULT_SIDE = 288
 
 
-def key(path, out_path, max_side):
+def key(path, out_path, max_side, holes=()):
+    """holes: Punkte (x, y) im Rohbild, die in eingeschlossenen Hintergrund-Luecken liegen
+    (z. B. zwischen Arm und Werkzeug). Diese Flaechen werden ebenfalls transparent."""
     img = np.asarray(Image.open(path).convert("RGB")).astype(np.float32)
     dist = 255.0 - img.min(axis=2)  # 0 = reinweiß
     bg_cand = dist < 22
     lab, _ = ndimage.label(bg_cand)
     border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    for x, y in holes:
+        if lab[y, x] == 0:
+            raise ValueError("%s: Lueckenpunkt %s liegt nicht auf weissem Hintergrund" % (path, (x, y)))
+        border.add(lab[y, x])
     bg = np.isin(lab, list(border))
     # weicher Rand: Pixel nahe am Hintergrund bekommen Alpha aus ihrer "Nicht-Weiße"
     near = ndimage.binary_dilation(bg, iterations=3) & ~bg
