@@ -10,7 +10,7 @@ func _ready() -> void:
 	Game.s.flags.intro = true
 	var main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
-	await _sec(0.6)
+	await _sec(1.5)
 	await _shot(out, "v_spawn")
 	var w: World = main.world
 	w.active = false

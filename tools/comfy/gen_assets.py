@@ -87,6 +87,11 @@ STYLE_BLD = (
     "standing on a small patch of grass. Centered, small in frame with generous empty margin. "
     "Isolated on a perfectly plain flat pure white background, no other buildings, no scenery, no text."
 )
+STYLE_LEAF = (
+    "Soft children's book watercolor illustration, gentle paper texture, delicate thin ink outline. "
+    "A single leaf hanging straight down, its short stem at the top center, the leaf tip pointing down, seen flat from the front. "
+    "Centered, filling most of the frame. Isolated on a perfectly plain flat pure white background, no branch, no other leaves, no scenery, no text."
+)
 STYLE_FG = (
     "Soft children's book watercolor illustration, rich lush greens, gentle paper texture, delicate thin ink outline. "
     "Seen from below, as if very close to the viewer. Centered, filling most of the frame. "
@@ -247,6 +252,12 @@ ASSETS = {
     "deco_log": (STYLE_PROP, "A fallen mossy log lying on its side with a small fern growing beside it.", 3971),
     "deco_rockmoss": (STYLE_PROP, "A small cluster of rounded grey stones covered with soft green moss.", 3972),
     "deco_grass": (STYLE_PROP, "A tuft of tall wild meadow grass with a few tiny blue flowers.", 3973),
+    # Einzelne riesige Blätter direkt vor der Kamera (Stiel oben, Blatt hängt nach unten): die Welt wirkt winzig
+    "fg_leaf_oak": (STYLE_LEAF, "One single large green oak leaf with rounded lobes and visible veins.", 3981, (768, 1024)),
+    "fg_leaf_maple": (STYLE_LEAF, "One single large maple leaf, fresh green turning slightly yellow at the tips, visible veins.", 3982, (768, 1024)),
+    "fg_leaf_beech": (STYLE_LEAF, "One single large smooth oval beech leaf, light spring green, fine parallel veins.", 3983, (768, 1024)),
+    "fg_leaf_ivy": (STYLE_LEAF, "One single large heart-shaped dark green ivy leaf with pale veins.", 3984, (768, 1024)),
+    "fg_leaf_birch": (STYLE_LEAF, "One single large serrated birch leaf, golden yellow-green, visible veins.", 3985, (768, 1024)),
     "fg_branch_a": (STYLE_FG, "A large lush leafy tree branch hanging down diagonally, dense layered green leaves in several shades.", 3941),
     "fg_branch_b": (STYLE_FG, "A big dense cluster of overlapping large green and yellow-green tree leaves, like the edge of a tree canopy.", 3942),
     "fg_branch_c": (STYLE_FG, "A leafy oak twig with many leaves, some green, a few turning golden.", 3943),

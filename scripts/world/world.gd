@@ -600,46 +600,49 @@ class TallTrunk extends Node2D:
 		draw_polygon(PackedVector2Array([Vector2(-w / 2.0, -h - ext), Vector2(w / 2.0, -h - ext), Vector2(w / 2.0, mid), Vector2(-w / 2.0, mid)]),
 			PackedColorArray([gone, gone, dark, dark]), PackedVector2Array([Vector2(0, v0), Vector2(1, v0), Vector2(1, v0), Vector2(0, v0)]), tex)
 
-## Vordergrund: An allen vier Bildrändern ragen Äste und Blätter herein, als würde man durch das Laub
-## in den Wald schauen. Sie gleiten schneller vorbei als der Boden (Parallax): oben/unten seitwärts,
-## links/rechts auf und ab. Nur im Grünen (Dorf und Wald), in der Höhle blenden sie aus.
+## Vordergrund: Hier und da hängt ein einzelnes riesiges Blatt von den Bildrändern herein, als wäre es
+## direkt vor der Kamera. Leicht unscharf und groß, dadurch wirkt die Welt darunter winzig. Die Blätter
+## gleiten schneller vorbei als der Boden (Parallax): oben/unten seitwärts, links/rechts auf und ab, und
+## pendeln sacht am Stiel. Nur im Grünen (Dorf und Wald), in der Höhle blenden sie aus.
 var _fg: Node2D
 var _fg_items: Array = []
-const FG_K := 1.45          # Blätter bewegen sich 1,45-mal so schnell wie der Boden
-const FG_P := 230.0         # Abstand der Blätter entlang des Rands (Bildschirm-Pixel)
+const FG_K := 1.5           # Blätter bewegen sich 1,5-mal so schnell wie der Boden
+const FG_P := 520.0         # Abstand der Blattplätze entlang des Rands (Bildschirm-Pixel)
+const FG_LEAVES := ["fg_leaf_oak", "fg_leaf_maple", "fg_leaf_beech", "fg_leaf_ivy", "fg_leaf_birch"]
 
 func _place_foreground() -> void:
 	_fg = Node2D.new()
 	_fg.z_index = 30
 	add_child(_fg)
-	var texs := ["fg_branch_a", "fg_branch_b", "fg_branch_c"]
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/fg_leaf.gdshader")
 	var vs := get_viewport_rect().size
-	# Rand: 0 oben, 1 unten, 2 links, 3 rechts
 	var k := 0
+	# Rand: 0 oben, 1 unten, 2 links, 3 rechts
 	for edge in 4:
 		var length := vs.x if edge < 2 else vs.y
 		var n := int(ceil((length + 2.0 * FG_P) / FG_P)) + 1
 		for i in n:
 			k += 1
-			var t := Data.tex(texs[int(hashf(k, 1, 7) * 3.0) % 3])
+			if hashf(k, 9, 8) < 0.35:      # Lücken: nicht an jedem Platz ein Blatt
+				continue
+			var t := Data.tex(FG_LEAVES[int(hashf(k, 1, 8) * FG_LEAVES.size()) % FG_LEAVES.size()])
 			if t == null:
 				continue
 			var s := Sprite2D.new()
 			s.texture = t
-			var big := hashf(k, 2, 7)
-			var size := (200.0 + big * 120.0) * (0.9 if edge >= 2 else 1.0)
-			var sc := size / maxf(t.get_width(), t.get_height())
-			var flip := -1.0 if hashf(k, 3, 7) < 0.5 else 1.0
-			# Bildoberkante zeigt nach außen (fg_branch_a hat dort eine gerade Schnittkante)
-			var rot: float = [0.0, PI, -PI * 0.5, PI * 0.5][edge] + (hashf(k, 4, 7) - 0.5) * 0.5
-			s.rotation = rot
-			var shade := 0.55 + hashf(k, 5, 7) * 0.2
-			s.modulate = Color(shade, shade + 0.07, shade * 0.88)
-			s.material = _sway
+			var h := 380.0 + hashf(k, 2, 8) * 220.0           # Blattlänge in Bildschirm-Pixeln (Basis 1280x720)
+			var sc := h / t.get_height()
+			var flip := -1.0 if hashf(k, 3, 8) < 0.5 else 1.0
+			var shade := 0.72 + hashf(k, 5, 8) * 0.18
+			s.modulate = Color(shade, shade, shade * 0.95)
+			s.material = mat
 			_fg.add_child(s)
-			# depth: wie weit das Blatt ins Bild ragt (Mitte knapp außerhalb des Rands)
-			_fg_items.append({"node": s, "edge": edge, "slot": i * FG_P + hashf(k, 6, 7) * FG_P * 0.6,
-				"span": n * FG_P, "depth": -size * 0.3 + hashf(k, 7, 7) * size * 0.16, "sc": Vector2(sc * flip, sc)})
+			# Stiel liegt außerhalb des Bilds; das Blatt ragt reach Pixel herein
+			var reach := 110.0 + hashf(k, 7, 8) * 110.0
+			_fg_items.append({"node": s, "edge": edge, "slot": i * FG_P + hashf(k, 6, 8) * FG_P * 0.5,
+				"span": n * FG_P, "depth": reach - h * 0.5, "sc": Vector2(sc * flip, sc),
+				"rot": [0.0, PI, -PI * 0.5, PI * 0.5][edge] + (hashf(k, 4, 8) - 0.5) * 1.1, "ph": hashf(k, 8, 8) * TAU})
 
 func _update_foreground() -> void:
 	if _fg == null:
@@ -648,21 +651,25 @@ func _update_foreground() -> void:
 	var zoom := _cam.zoom.x
 	var center := _cam.get_screen_center_position()
 	var scroll := center * zoom * FG_K
-	# nur im Grünen
 	var a := clampf((GATEX - 1.0 - player.pos.x) / 3.0, 0.0, 1.0) * clampf(player.t * 2.0 - 0.4, 0.0, 1.0)
 	_fg.modulate.a = a
 	_fg.visible = a > 0.0
 	if not _fg.visible:
 		return
+	var t: float = player.t
 	for it in _fg_items:
 		var along: float = fposmod(it.slot - (scroll.x if it.edge < 2 else scroll.y), it.span) - FG_P
-		var d: float = it.depth
-		var sp: Vector2
+		# Das Blatt pendelt um seinen Stiel (außerhalb des Bilds)
+		var rot: float = it.rot + sin(t * 0.6 + it.ph) * 0.05 + sin(t * 1.7 + it.ph * 2.0) * 0.015
+		var stem: Vector2
 		match it.edge:
-			0: sp = Vector2(along, d)
-			1: sp = Vector2(along, vs.y - d)
-			2: sp = Vector2(d, along)
-			_: sp = Vector2(vs.x - d, along)
+			0: stem = Vector2(along, it.depth - it.sc.y * it.node.texture.get_height() * 0.5)
+			1: stem = Vector2(along, vs.y - it.depth + it.sc.y * it.node.texture.get_height() * 0.5)
+			2: stem = Vector2(it.depth - it.sc.y * it.node.texture.get_height() * 0.5, along)
+			_: stem = Vector2(vs.x - it.depth + it.sc.y * it.node.texture.get_height() * 0.5, along)
+		var half: float = it.sc.y * it.node.texture.get_height() * 0.5
+		var sp := stem + Vector2(0, half).rotated(rot)
+		it.node.rotation = rot
 		it.node.position = center + (sp - vs / 2.0) / zoom
 		it.node.scale = it.sc / zoom
 
