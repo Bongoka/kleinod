@@ -55,6 +55,21 @@ CHARACTERS = {
                     "with a knowing kind smile, satchel strap across the chest.",
         "wash": "warm ochre and peach",
     },
+    # Runde 2b: Eule mit klarer Silhouette (hoher steifer Hut, Federohren, drei Spitzen: Brief - Hut - Stab)
+    "eule2": {
+        "look": "A round, chubby, wise old owl wizard who is also the mail carrier: egg-shaped body, tawny and cream feathers, "
+                "huge round amber eyes with small round spectacles, two big pointed feather ear tufts sticking out sideways "
+                "from under the hat brim, a very tall stiff pointed blue wizard hat standing straight up, almost as tall as the "
+                "body, with a small crooked bend at the tip and a yellow star on it, a short blue robe, "
+                "a bulging brown leather mail satchel full of envelopes.",
+        "full": "Pose: front view, one wing-hand stretched far out to the side and up, holding a single sealed letter high "
+                "in the air, the other hand gripping a tall crooked wooden staff that rises above the hat on the other side, "
+                "round body, short feet planted firmly, satchel on the hip. Wide, clear silhouette: letter, tall hat and staff "
+                "form three separate points against the sky.",
+        "portrait": "Pose: holding a sealed letter up next to the face presenting it, peering over the spectacles "
+                    "with a knowing kind smile, feather ear tufts sticking out, satchel strap across the chest.",
+        "wash": "warm ochre and peach",
+    },
 }
 
 KINDS = {
@@ -68,7 +83,7 @@ KINDS = {
 }
 
 VARIANTS = 2
-CH_IDX = {"hahn": 1, "rabe": 2, "eule": 3}
+CH_IDX = {"hahn": 1, "rabe": 2, "eule": 3, "eule2": 4}
 ST_IDX = {"E": 5, "F": 6}
 KD_IDX = {"portrait": 1, "full": 2}
 
