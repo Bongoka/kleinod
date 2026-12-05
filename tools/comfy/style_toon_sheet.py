@@ -4,8 +4,9 @@ Reihe 1: Dialog-Portraets, Reihe 2: Ganzkoerper, Reihe 3: Lesbarkeits-Test
 (schwarze Silhouette und Figur in Spielgroesse nebeneinander).
 
 Aufruf (ComfyUI-Python, dort sind numpy/scipy/PIL dabei):
-  "G:/Godot/Comfy Desktop Output/ComfyUI/standalone-env/python.exe" -I tools/comfy/style_toon_sheet.py <ausgabeordner> [eule]
+  "G:/Godot/Comfy Desktop Output/ComfyUI/standalone-env/python.exe" -I tools/comfy/style_toon_sheet.py <ausgabeordner> [eule|figuren]
 Mit "eule": Vergleichsblatt der ueberarbeiteten Eule (eule2).
+Mit "figuren": ein Blatt pro neuer Figur + alle Figuren nebeneinander.
 """
 import glob
 import os
@@ -101,7 +102,7 @@ def main():
                 print(path, found, "Bilder")
 
 
-if __name__ == "__main__" and (len(sys.argv) < 3 or sys.argv[2] != "eule"):
+if __name__ == "__main__" and len(sys.argv) < 3:
     main()
 
 
@@ -144,5 +145,67 @@ def owl_sheet(out):
     print(path)
 
 
-if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[2] == "eule":
-    owl_sheet(sys.argv[1])
+
+
+NAMES = {"maus": "Maus - Heldin, Erz hacken", "baer": "Baer - Holzfaeller", "kroete": "Kroete - faul & chillig",
+         "fuchs": "Fuchs - Juwelenschleifer", "eule3": "Eule - alte weise Schneeeule", "eule4": "Eule - Schneeeule mit Mondstab"}
+
+
+def char_sheet(out, ch, n_full=3, n_portrait=2):
+    """Ein Blatt pro Figur: Ganzkoerper-Varianten mit Kurzer-Blick-Test, darunter die Portraets."""
+    font = ImageFont.truetype("arialbd.ttf", 40)
+    font_s = ImageFont.truetype("arial.ttf", 26)
+    cw = 560
+    fh = int(cw * 1216 / 832)
+    sheet = Image.new("RGB", (cw * 3, 70 + fh + 230 + 600), BG)
+    d = ImageDraw.Draw(sheet)
+    d.text((20, 14), NAMES.get(ch, ch), fill=(30, 30, 30), font=font)
+    for v in range(1, n_full + 1):
+        img = Image.open(newest("toon_E_%s_full_v%d" % (ch, v))).convert("RGB")
+        x0 = (v - 1) * cw
+        sheet.paste(fit(img, cw, fh), (x0, 70))
+        d.text((x0 + 15, 80), "Figur %d" % v, fill=(30, 30, 30), font=font_s)
+        cut = cutout(img)
+        sil, fig = small(silhouette(cut), GAME_H), small(cut, GAME_H)
+        x = x0 + (cw - sil.width - fig.width - 30) // 2
+        sheet.paste(sil, (x, 70 + fh + 40), sil)
+        sheet.paste(fig, (x + sil.width + 30, 70 + fh + 40), fig)
+    y = 70 + fh + 230
+    for v in range(1, n_portrait + 1):
+        img = Image.open(newest("toon_E_%s_portrait_v%d" % (ch, v))).convert("RGB")
+        sheet.paste(fit(img, 580, 580), (60 + (v - 1) * 620, y))
+        d.text((70 + (v - 1) * 620, y + 10), "Portraet %d" % v, fill=(30, 30, 30), font=font_s)
+    path = os.path.join(out, "figur_%s.jpg" % ch)
+    sheet.save(path, quality=88)
+    print(path)
+
+
+def cast_sheet(out, picks):
+    """Alle Figuren nebeneinander: Silhouette oben, farbig darunter, gleiche Hoehe wie im Spiel (x2)."""
+    font = ImageFont.truetype("arialbd.ttf", 36)
+    h = 2 * GAME_H
+    cuts = [(ch, cutout(Image.open(newest("toon_E_%s_full_v%d" % (ch, v))).convert("RGB"))) for ch, v in picks]
+    scaled = [(ch, small(c, h)) for ch, c in cuts]
+    width = sum(c.width for _, c in scaled) + 40 * (len(scaled) + 1)
+    sheet = Image.new("RGB", (width, 70 + 2 * h + 80), BG)
+    d = ImageDraw.Draw(sheet)
+    d.text((20, 14), "Alle Figuren - kurzer Blick", fill=(30, 30, 30), font=font)
+    x = 40
+    for ch, c in scaled:
+        sil = silhouette(c)
+        sheet.paste(sil, (x, 70), sil)
+        sheet.paste(c, (x, 70 + h + 40), c)
+        x += c.width + 40
+    path = os.path.join(out, "alle_figuren.jpg")
+    sheet.save(path, quality=88)
+    print(path)
+
+
+if __name__ == "__main__" and len(sys.argv) > 2:
+    if sys.argv[2] == "eule":
+        owl_sheet(sys.argv[1])
+    elif sys.argv[2] == "figuren":
+        for ch in NAMES:
+            char_sheet(sys.argv[1], ch)
+        cast_sheet(sys.argv[1], [("maus", 1), ("baer", 1), ("kroete", 1), ("fuchs", 1),
+                                 ("hahn", 1), ("rabe", 1), ("eule4", 2)])

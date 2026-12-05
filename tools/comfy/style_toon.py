@@ -70,6 +70,81 @@ CHARACTERS = {
                     "with a knowing kind smile, feather ear tufts sticking out, satchel strap across the chest.",
         "wash": "warm ochre and peach",
     },
+    # Runde 3b: Eule alt, weise, weiss (Schneeeule), wandernder alter Zauberer; Post bleibt als Detail.
+    "eule3": {
+        "look": "A very old, wise snowy owl wizard who also delivers the mail: pure white feathers with a few small grey "
+                "speckles, a long flowing white beard of feathers reaching down to the belly, bushy white eyebrow feathers, "
+                "wise piercing golden eyes behind small round spectacles, deep wrinkles of age, a tall pointed grey wizard hat "
+                "with a wide drooping brim, a long weathered grey travelling cloak, a long gnarled wooden staff, "
+                "a worn brown leather mail satchel with a few sealed letters.",
+        "full": "Pose: standing tall and dignified, leaning slightly on the long gnarled staff held upright in one hand, "
+                "the staff rising above the hat, the other wing-hand raised holding up a single sealed letter, "
+                "long beard and cloak falling down, calm wise expression. Silhouette: tall pointed hat, long beard, staff.",
+        "portrait": "Pose: looking wisely over the spectacles with a faint knowing smile under the long white beard, "
+                    "one wing-hand holding up a sealed letter, the tall grey hat brim shading the eyes, staff beside him.",
+        "wash": "cool silver-blue and pale lavender",
+    },
+    # Runde 3c: Schneeeule ohne Hut (den hat schon der Rabe), Mondkugel-Stab statt Wanderstab.
+    "eule4": {
+        "look": "A very old, wise snowy owl wizard who also delivers the mail: no hat, a big round bare head of pure white "
+                "feathers with a few small grey speckles, a long flowing white beard of feathers, bushy white eyebrow feathers, "
+                "wise golden eyes behind small round spectacles perched on the beak, a long deep midnight-blue robe "
+                "embroidered with small silver crescent moons, a worn brown leather mail satchel with a few sealed letters, "
+                "a slim elegant silver-white magic staff topped with a big glowing sphere that looks exactly like the full moon, "
+                "pale cream with soft grey craters, giving off a cool silvery glow.",
+        "full": "Pose: standing tall and dignified, holding the moon staff upright in one hand so the big glowing full-moon "
+                "sphere floats high above the head, the other wing-hand raised holding up a single sealed letter, "
+                "long beard and robe falling down, calm wise expression. Silhouette: big round head, the moon sphere high above.",
+        "portrait": "Pose: looking wisely over the spectacles with a faint knowing smile under the long white beard, "
+                    "one wing-hand holding up a sealed letter, the glowing full-moon sphere of the staff beside the head "
+                    "lighting the face with a silvery glow.",
+        "wash": "deep night blue and silver",
+    },
+    # Runde 3: weitere Figuren. Farben bewusst getrennt von Hahn (rot/blau), Rabe (schwarz/violett), Eule (blau/braun).
+    "baer": {
+        "look": "A huge, strong but calm and easygoing brown bear lumberjack: massive broad shoulders, big round belly, "
+                "small round ears, a forest green and black checkered flannel shirt with rolled-up sleeves, brown suspenders, "
+                "worn tan trousers, heavy boots, a giant double-bladed wood axe much bigger than a normal axe.",
+        "full": "Pose: standing relaxed with a wide stance, the giant axe resting casually across one shoulder with the big "
+                "blade sticking up behind the head, the other paw hooked lazily into the suspenders, "
+                "eyes calmly half-closed, gentle content smile. Huge wide silhouette.",
+        "portrait": "Pose: the giant axe resting on the shoulder, blade behind the head, calm half-closed eyes, "
+                    "a gentle relaxed smile, one big paw scratching the beard-like fur on the chin.",
+        "wash": "moss green and soft birch-bark grey",
+    },
+    "kroete": {
+        "look": "A fat, lazy, super chilled-out toad: round heavy body with a big pale yellow belly, bumpy olive-green skin, "
+                "wide mouth, sleepy heavy-lidded eyes, a wide-brimmed floppy straw sun hat with a small pink flower, "
+                "a long grass stalk chewed in the corner of the mouth.",
+        "full": "Pose: sitting lounged back on a big mushroom, slouched, belly up, one hand behind the head, "
+                "the other resting on the belly, legs stretched out and crossed, hat tipped down over one eye, totally relaxed.",
+        "portrait": "Pose: slouched, chin resting lazily in one hand, the straw hat tipped down over one eye, "
+                    "a sleepy lopsided grin, grass stalk in the mouth, mid-yawn.",
+        "wash": "pond blue and pale lilac",
+    },
+    "fuchs": {
+        "look": "A naive, wildly adventurous and slightly crazy young fox who is a gem cutter: bright orange fur with white "
+                "chest and tail tip, huge bushy tail, big pointed ears, a wide manic toothy grin, big sparkling excited eyes, "
+                "brass jeweler's goggles with a magnifying loupe pushed up on the forehead, a teal leather work apron "
+                "full of little tools, a small sparkling cut gemstone.",
+        "full": "Pose: leaping forward on one leg mid-jump with excitement, holding the sparkling gemstone high up toward the sky, "
+                "the other arm flung out, the huge bushy tail flaring wide behind, ears perked straight up.",
+        "portrait": "Pose: holding the sparkling gemstone right up to one eye looking through the magnifying loupe, "
+                    "the other eye wide open, a wide crazy delighted grin, ears perked, little sparkles around the gem.",
+        "wash": "turquoise and teal",
+    },
+    "maus": {
+        "look": "A small, very eager, honest, brave and helpful young mouse, the hero: soft grey fur with a cream belly, "
+                "very big round ears, big shining determined eyes, a pink nose, a long thin tail, a flowing bright red scarf, "
+                "simple brown work overalls, little mining goggles pushed up on the forehead between the ears, "
+                "a sturdy miner's pickaxe with a wooden handle and an iron head.",
+        "full": "Pose: mid-swing, holding the pickaxe with both paws raised high above and behind the head ready to strike, "
+                "leaning eagerly forward, one foot stepping ahead, the red scarf and the tail flying behind, "
+                "a big determined happy smile. The big round ears and the pickaxe make the silhouette.",
+        "portrait": "Pose: hugging the pickaxe handle proudly to the chest with both paws, big round ears perked up, "
+                    "shining eager eyes, a wide honest brave smile, red scarf fluttering.",
+        "wash": "soft coral and sky blue",
+    },
 }
 
 KINDS = {
@@ -83,7 +158,7 @@ KINDS = {
 }
 
 VARIANTS = 2
-CH_IDX = {"hahn": 1, "rabe": 2, "eule": 3, "eule2": 4}
+CH_IDX = {"hahn": 1, "rabe": 2, "eule": 3, "eule2": 4, "baer": 5, "kroete": 6, "fuchs": 7, "maus": 8, "eule3": 9, "eule4": 10}
 ST_IDX = {"E": 5, "F": 6}
 KD_IDX = {"portrait": 1, "full": 2}
 
