@@ -143,6 +143,16 @@ ASSETS = {
     "ore_mond": (STYLE_PROP, "A single chunk of magical moon metal ore, pale cream rock with glowing soft golden crescent-shaped veins.", 3503),
     "ore_kohle": (STYLE_PROP, "A single lump of glossy black coal with sharp shiny facets.", 3504),
     "ore_stein": (STYLE_PROP, "A single chunk of worthless rubble, rough angular dull brown-beige sandstone rock with dirt and cracks.", 3515),
+    # Abschrecken, Schloss, Tränke
+    "obj_barrel": (STYLE_PROP, "A wide open wooden quenching barrel with iron bands, filled to the top with dark blue water, side view, slightly from above.", 3601),
+    "obj_lock": (STYLE_PROP.replace("seen from a slightly elevated front view", "seen exactly straight from the front, flat"),
+                 "A big round ornate brass lock plate of a treasure chest with a single large keyhole in the center, engraved rim, four rivets.", 3602),
+    "obj_cauldron": (STYLE_PROP, "A round black iron witch's cauldron on three short legs, filled with glowing bubbling pale liquid, side view.", 3603),
+    "ing_kraut": (STYLE_PROP, "A small bundle of fresh green healing herbs tied with string.", 3604),
+    "ing_pilz": (STYLE_PROP, "A single cute red toadstool mushroom with white spots.", 3605),
+    "ing_beere": (STYLE_PROP, "A small cluster of shiny dark blue berries with two leaves.", 3606),
+    "ing_feder": (STYLE_PROP, "A single elegant golden-orange bird feather.", 3607),
+    "ing_kristall": (STYLE_PROP, "A small pile of glittering violet crystal powder with one small violet crystal.", 3608),
     "bg_forge": (STYLE_BG, "Interior of a cozy village blacksmith forge at evening, a glowing stone hearth with orange embers on the far left, "
                  "tongs and hammers hanging on the wall, a heavy dark wooden workbench in the lower foreground, warm orange firelight, "
                  "soft dark vignette edges, the center of the picture calm, dark and uncluttered.", 4102, (1472, 832)),

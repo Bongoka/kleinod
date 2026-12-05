@@ -40,7 +40,7 @@ func _ready() -> void:
 		mg.start()
 		var t := 0.0
 		var shot_at := [3.0, 7.0]
-		var limit := 60.0 if id == "schmieden" else 9.0
+		var limit := 60.0 if id in ["schmieden", "abschrecken", "braeu"] else 9.0
 		while t < limit and mg.state != "result":
 			if mg.has_method("bot"):
 				mg.bot(0.05)

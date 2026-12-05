@@ -6,6 +6,8 @@ const LIST := [
 	 "skill": "Formen sehen, Augenmaß, ruhige Präzision"},
 	{"id": "schmieden", "name": "Schwert schmieden", "icon": "obj_blade", "script": "res://scripts/mini/forge_rhythm.gd",
 	 "skill": "Rhythmusgefühl – im Takt auf die leuchtenden Stellen hämmern"},
+	{"id": "abschrecken", "name": "Abschrecken", "icon": "obj_barrel", "script": "res://scripts/mini/quench.gd",
+	 "skill": "Inneres Zeitgefühl – ohne Uhr genau die richtige Zeit halten"},
 	{"id": "giessen", "name": "Metall gießen", "icon": "obj_crucible", "script": "res://scripts/mini/pour.gd",
 	 "skill": "Vorausdenken und Mengen schätzen – das Metall fließt nach"},
 	{"id": "esse", "name": "Glut halten", "icon": "obj_bellows", "script": "res://scripts/mini/bellows.gd",
@@ -14,6 +16,10 @@ const LIST := [
 	 "skill": "Ruhige Hand unter Zeitdruck"},
 	{"id": "sortieren", "name": "Erz sortieren", "icon": "ore_mond", "script": "res://scripts/mini/sort.gd",
 	 "skill": "Reaktion und Erkennen unter Druck"},
+	{"id": "schloss", "name": "Schloss & Riegel", "icon": "obj_lock", "script": "res://scripts/mini/lock.gd",
+	 "skill": "Feingefühl und Hinhören – den Punkt finden, an dem der Dietrich greift"},
+	{"id": "braeu", "name": "Tränke brauen", "icon": "obj_cauldron", "script": "res://scripts/mini/brew.gd",
+	 "skill": "Gedächtnis – Rezepte einprägen und flink nachbrauen"},
 ]
 
 static func by_id(id: String) -> Dictionary:

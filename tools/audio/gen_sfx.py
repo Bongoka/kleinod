@@ -282,6 +282,21 @@ def werkstatt():
     save("engrave_loop", scratch, 0.45, fade_out=False)
     tt = t_axis(0.25)
     save("thud", sine(140, tt) * np.exp(-tt * 25) + 0.5 * band_noise(len(tt), 300, 2500, False) * np.exp(-tt * 40), 0.7)
+    # Tränke & Schloss
+    bub = np.zeros(n)
+    for _ in range(26):
+        o = int(rng.random() * (n - SR // 5))
+        tb = t_axis(0.08)
+        f0 = rng.uniform(250, 600)
+        bub[o:o + len(tb)] += sine(f0 * (1 + 2.5 * tb / 0.08), tb) * np.sin(np.pi * tb / 0.08) * rng.uniform(0.3, 1.0)
+    save("bubble_loop", bub + 0.15 * band_noise(n, 100, 500), 0.5, fade_out=False)
+    tt = t_axis(0.3)
+    save("plop", sine(180 + 500 * np.exp(-tt * 20), tt) * np.exp(-tt * 14) + 0.3 * band_noise(len(tt), 500, 3000, False) * np.exp(-tt * 30), 0.7)
+    tt = t_axis(0.12)
+    save("pin", bell(note(96), 0.12, 0.08, ((1, 1), (2.7, 0.5), (5.1, 0.3))) + 0.5 * band_noise(len(tt), 3000, 9000, False) * np.exp(-tt * 90), 0.6)
+    tt = t_axis(0.5)
+    save("snap", band_noise(len(tt), 1500, 9000, False) * np.exp(-tt * 25) + 0.6 * sine(1900, tt) * np.exp(-tt * 18), 0.8)
+    save("hum_loop", 0.7 * sine(220, t) + 0.3 * sine(440, t) + 0.1 * band_noise(n, 2000, 4000), 0.5, fade_out=False)
 
 
 if __name__ == "__main__":
