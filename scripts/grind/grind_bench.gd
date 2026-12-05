@@ -13,6 +13,7 @@ const US := 1.7                       # Pixel pro Stein-Einheit
 const GEM_CENTER := Vector2(420, 290) # Steinmitte auf dem Bildschirm
 const PERFECT := 1.5
 const GOOD_TOL := 6.0
+const MAX_DEPTH := 10.0              # tiefer als Ziellinie minus das geht die Scheibe nicht (Anschlag)
 
 var stone: Dictionary
 var r: Array
@@ -38,6 +39,7 @@ var _btn_grind := false
 var _rmb := false
 var _drag = null
 var _stroke_cut := false
+var _need_release := false   # nach dem Anschlag erst loslassen, bevor neu geschliffen wird
 var _beep_t := 0.0
 var _last_facet := -1
 var _shake := Juice.Shake.new()
@@ -336,7 +338,9 @@ func _play_step(dt: float) -> void:
 	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
 		rot += 1
 	var want := _btn_grind or _rmb or Input.is_physical_key_pressed(KEY_SPACE)
-	if want and not grinding:
+	if not want:
+		_need_release = false
+	if want and not grinding and not _need_release:
 		_start_grind()
 	elif not want and grinding:
 		_end_stroke()
@@ -363,7 +367,7 @@ func _play_step(dt: float) -> void:
 		if hh == null or hh > proj:
 			hh = proj
 		var before: float = hh
-		hh -= speed * dt
+		hh = maxf(hh - speed * dt, Data.HT - MAX_DEPTH)
 		if hh < proj:
 			_stroke_cut = true
 		Data.apply_cut(r, mask, phi, hh)
@@ -388,6 +392,10 @@ func _play_step(dt: float) -> void:
 		if before >= Data.HT - PERFECT and hh < Data.HT - PERFECT:
 			Sfx.play("crack", 1.3, -6.0)  # gerade eben zu tief geworden
 			_flash_red(0.18)
+		if hh <= Data.HT - MAX_DEPTH:
+			# Anschlag erreicht: Schliff endet von selbst, erst loslassen, dann weiter.
+			_need_release = true
+			_end_stroke()
 	else:
 		hh = null
 		wheel_h = lerpf(wheel_h, proj + 10.0, 1.0 - exp(-dt * 10.0))
