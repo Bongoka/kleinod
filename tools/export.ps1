@@ -1,5 +1,5 @@
 # Baut das Spiel für Windows (.zip) und/oder Android (.apk).
-# Aufruf:  powershell -ExecutionPolicy Bypass -File tools\export.ps1 [windows|android|all]
+# Aufruf:  powershell -ExecutionPolicy Bypass -File tools\export.ps1 [windows|android|web|all]
 # Voraussetzung: Export-Vorlagen in Godot installiert (Editor -> Export-Vorlagen verwalten).
 # Für Android zusätzlich: JDK 17 und Android SDK, Pfade in Godot unter
 # Editor -> Editoreinstellungen -> Export -> Android eingetragen.
@@ -26,4 +26,10 @@ if ($Target -in @("windows", "all")) {
 if ($Target -in @("android", "all")) {
     Export-Preset "Android" "build/android/Kleinod.apk"
     Write-Host "Fertig: $(Join-Path $root 'build/android/Kleinod.apk')"
+}
+if ($Target -in @("web", "all")) {
+    Export-Preset "Web" "build/web/index.html"
+    # GitHub Pages: keine Jekyll-Verarbeitung, Dateien unverändert ausliefern
+    New-Item -ItemType File -Force (Join-Path $root "build/web/.nojekyll") | Out-Null
+    Write-Host "Fertig: $(Join-Path $root 'build/web')  (lokal testen: tools\serve_web.ps1)"
 }
