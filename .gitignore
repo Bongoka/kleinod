@@ -15,3 +15,7 @@ build/
 
 # Vorlagen fuer Schaustueck-Bilder (aus gem_guides.py neu erzeugbar)
 tools/comfy/guides/
+
+# Python-Cache
+__pycache__/
+*.pyc
