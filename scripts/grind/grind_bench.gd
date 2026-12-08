@@ -63,6 +63,8 @@ var _q_target := 0.0
 var _q_dirty := true
 var _q_cool := 0.0
 var _q_shown := 0.0
+var _show3d := false    # ab der Enthüllung: Stein kippt Richtung Maus (Fake-3D), beim Schleifen nie
+var _t3d := 0.0
 
 var _rig: Node2D
 var _back: Node2D
@@ -451,6 +453,7 @@ func _process(dt: float) -> void:
 	_stage.position = _shake.update(dt)
 	wheel_a += dt * wheel_spin
 	_update_quality(dt)
+	_update_tilt(dt)
 	_gem.rot_deg = alpha
 	_gem.refresh()
 	_back.queue_redraw()
@@ -549,6 +552,18 @@ func _update_quality(dt: float) -> void:
 		var k := 1.0 - exp(-dt * (2.5 if _q_target > _q_shown else 5.0))
 		_q_shown = lerpf(_q_shown, _q_target, k)
 		_gem.set_quality(_q_shown)
+
+## Ergebnis: Der fertige Stein neigt sich zur Maus und wiegt sich leise, als hielte man ihn in der Hand.
+func _update_tilt(dt: float) -> void:
+	if not _show3d:
+		return
+	_t3d += dt
+	var gp := _gem.get_global_transform_with_canvas().origin
+	var rel := (get_global_mouse_position() - gp) / 380.0
+	var want := rel.limit_length(1.0) * 0.24
+	want += Vector2(sin(_t3d * 0.7), cos(_t3d * 0.53)) * 0.05
+	var k := 1.0 - exp(-dt * 3.5)
+	_gem.tilt = _gem.tilt.lerp(want * minf(1.0, _t3d / 0.8), k)
 
 ## Läuft im Hintergrund (nur Rechnen, keine Szene anfassen).
 func _measure_quality(rr: Array, mm: Array, sh: Dictionary) -> void:
@@ -949,6 +964,7 @@ func _stamp_rarity(gem: Dictionary) -> void:
 	create_tween().tween_property(self, "_ov_a", 0.0, 0.4)
 	_gem.polish_all = 1.0
 	_gem.set_sparkle(0.3 + rr * 0.15)
+	_show3d = true
 	create_tween().tween_method(_gem.set_quality, _gem.quality, float(gem.vq), 0.9).set_trans(Tween.TRANS_SINE)
 	create_tween().tween_method(_gem.set_sweep, -160.0, 160.0, 0.8).set_trans(Tween.TRANS_SINE)
 	Sfx.play("reveal", 1.0, -2.0, 0.0)

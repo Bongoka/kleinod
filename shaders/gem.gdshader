@@ -12,6 +12,11 @@
 //   UV.x = 1: hier geschliffen, 0: rohe Kruste
 //   UV.y < 0: Tafel (innere Fläche), -1 - t mit t = 0 Mitte .. 1 Rand der Tafel
 //   UV.y >= 0: Krone, 2 * Richtung + 0.001 + t * 0.997 (Richtung der Facette 0..255, t = 0 innen .. 1 außen)
+//   UV.y >= 1000: Seitenkante (nur sichtbar, wenn der Stein gekippt ist), 1000 + wie Krone, t = 0 oben .. 1 unten
+//
+// Fake-3D: Der Stein ist flach gezeichnet, aber Normalen, Spiegelungen und der Blick ins Innere
+// werden um "tilt" gekippt. Beim Wackeln wandern Lichter über die Facetten und die Schichten im
+// Inneren verschieben sich gegeneinander (Parallaxe) – das liest das Auge als echte Tiefe.
 // Die Struktur hängt am Stein (dreht sich mit), Licht und Spiegelungen bleiben fest im Raum.
 shader_type canvas_item;
 
@@ -26,6 +31,7 @@ uniform float sweep = -999.0;      // Lichtstreifen (Stein-Einheiten, Bildschirm
 uniform float sweep_width = 28.0;
 uniform float sparkle = 1.0;
 uniform float polish_all = 0.0;    // 1 = ganzer Stein poliert (fertige Steine)
+uniform vec2 tilt = vec2(0.0);     // Neigung (Bogenmaß): wohin die Oberseite kippt (Fake-3D)
 
 varying vec2 lp;   // Koordinate auf dem Stein (dreht mit)
 varying vec2 sp;   // Koordinate im Raum (für Licht)
@@ -230,6 +236,20 @@ void vertex() {
 	lp = rot2(v, -rot);
 }
 
+// Dreht v so, wie die Oberseite des Steins gekippt ist (z-Achse wandert Richtung tl).
+vec3 tilt_v(vec3 v, vec2 tl) {
+	float th = length(tl);
+	if (th < 0.0001) {
+		return v;
+	}
+	vec2 d = tl / th;
+	float vp = dot(v.xy, d);
+	vec2 vperp = v.xy - d * vp;
+	float ct = cos(th);
+	float st = sin(th);
+	return vec3(vperp + d * (vp * ct + v.z * st), -vp * st + v.z * ct);
+}
+
 void fragment() {
 	float Q = clamp(quality, 0.0, 1.0);
 	float cut = smoothstep(0.1, 0.9, clamp(max(UV.x, polish_all), 0.0, 1.0));
@@ -238,26 +258,51 @@ void fragment() {
 
 	// --- Lage der Facette entschlüsseln
 	bool table = UV.y < 0.0;
+	bool side = UV.y > 999.5;
 	float t;
 	float nang = 0.0;
 	if (table) {
 		t = clamp(-UV.y - 1.0, 0.0, 1.0);
 	} else {
-		float qa = floor(UV.y * 0.5);
-		t = clamp((UV.y - 2.0 * qa - 0.001) / 0.997, 0.0, 1.0);
+		float val = side ? UV.y - 1000.0 : UV.y;
+		float qa = floor(val * 0.5);
+		t = clamp((val - 2.0 * qa - 0.001) / 0.997, 0.0, 1.0);
 		nang = qa / 256.0 * TAU_;
 	}
 	vec2 n2 = vec2(cos(nang), sin(nang));
-	float lam = table ? 0.35 : dot(n2, LIGHT2);
+
+	// --- 3D-Normale der Fläche (Krone geneigt, Tafel fast flach und leicht gewölbt, Seite senkrecht)
+	vec2 qs = sp / radius;
+	vec3 N;
+	if (table) {
+		N = normalize(vec3(qs * 0.22, 1.0));
+	} else if (side) {
+		N = normalize(vec3(n2, -0.12));
+	} else {
+		float crown = 0.74;
+		N = normalize(vec3(n2 * sin(crown) + qs * 0.04, cos(crown)));
+	}
+	vec3 Nw = tilt_v(N, tilt);                     // Normale im Raum (gekippt)
+	float lam;
+	if (table) {
+		lam = 0.35 + 2.2 * dot(Nw.xy, LIGHT2);
+	} else if (side) {
+		lam = dot(Nw.xy, LIGHT2) / max(0.3, length(Nw.xy));
+	} else {
+		lam = dot(Nw.xy, LIGHT2) / 0.674;
+	}
+	lam = clamp(lam, -1.0, 1.0);
 	float s_l = 0.5 + 0.5 * lam;
 
-	// Facettenfarbe wie früher (für die Kruste und als Licht der Facetten)
+	// Facettenfarbe (für die Kruste und als Licht der Facetten)
 	vec3 dark = c * 0.4;
 	vec3 vc;
 	if (table) {
-		vc = mix(mix(c, light_c, 0.55), mix(c, light_c, 0.18), t);
+		vc = mix(mix(c, light_c, 0.55), mix(c, light_c, 0.18), t) * (0.85 + 0.3 * s_l);
+	} else if (side) {
+		vc = mix(dark, c, 0.25 + 0.5 * s_l) * mix(0.95, 0.6, t);
 	} else {
-		vec3 ca = mix(dark, light_c, clamp(s_l, 0.0, 1.0));
+		vec3 ca = mix(dark, light_c, s_l);
 		vec3 cb = mix(dark, light_c, clamp(s_l * 0.65 + 0.12, 0.0, 1.0));
 		vc = mix(cb, ca, t);
 	}
@@ -271,21 +316,11 @@ void fragment() {
 
 	vec3 col = rough;
 	if (cut > 0.001) {
-		// --- 3D-Normale der Facette (Krone geneigt, Tafel fast flach und leicht gewölbt)
-		vec2 qs = sp / radius;
-		vec3 N;
-		if (table) {
-			N = normalize(vec3(qs * 0.22, 1.0));
-		} else {
-			float tilt = 0.74;
-			N = normalize(vec3(n2 * sin(tilt) + qs * 0.04, cos(tilt)));
-		}
-		vec3 Nl = vec3(rot2(N.xy, -rot), N.z);   // Normale im Stein (dreht mit)
+		vec3 Nl = vec3(rot2(N.xy, -rot), N.z);     // Normale im Stein (dreht mit)
 		vec2 q = lp / radius;
-
-		// --- Brechung: Blick in die Tiefe, jede Facette zeigt einen anderen Ausschnitt
-		vec3 T = refract(vec3(0.0, 0.0, -1.0), Nl, 1.0 / 1.65);
-		vec2 shift = T.xy / max(0.2, -T.z);
+		// Blickrichtung im Stein: beim Kippen schaut man schräg hinein -> Parallaxe der Schichten
+		vec3 Vg = tilt_v(vec3(0.0, 0.0, 1.0), -tilt);
+		vec3 Vl = vec3(rot2(Vg.xy, -rot), Vg.z);
 
 		// --- Palette
 		vec3 cs = saturate_c(c, 1.35);
@@ -293,76 +328,95 @@ void fragment() {
 		vec3 hi = mix(hue_shift(cs, 0.1 + 0.25 * hue_play), vec3(1.0), 0.42);
 		vec3 mid = cs * 0.92;
 
-		vec3 inside = interior(q, shift, Q, mid, deep, hi);
-
-		// --- Licht von der Unterseite (Pavillon): Keile, die beim Drehen aufleuchten
-		vec2 qb = q + shift * 0.22;
-		float ang = atan(qb.y, qb.x);
-		float rr = length(qb);
-		float n_w = max(facets, 5.0) * 2.0;
-		float seg = ang / TAU_ * n_w;
-		float id = floor(seg);
-		float fr = fract(seg);
-		float wa = (id + 0.5) / n_w * TAU_ + rot;              // Keilrichtung im Raum
-		float la = atan(LIGHT2.y, LIGHT2.x);
-		float face = pow(0.5 + 0.5 * cos((wa - la) * 2.0), 3.0);
-		float half_ = step(0.5, fract(fr + (rr - 0.5) * 0.35));
-		float arrow = mix(0.55, 1.0, half_) * face;
-		float scint = 0.6 + 0.4 * sin(TIME * (0.7 + hash1(id) * 1.3) + hash1(id + 3.1) * 6.0);
-		float brill = arrow * scint * smoothstep(0.04, 0.5, rr);
-		float lines = smoothstep(0.035, 0.0, abs(fr - 0.5) * rr) * 0.25 + smoothstep(0.03, 0.0, min(fr, 1.0 - fr) * rr) * 0.35;
-		inside *= mix(0.72, 0.42, Q) + mix(0.4, 1.35, Q) * brill;
-		inside += hi * lines * brill * (0.2 + 0.5 * Q);
-		// Feuer: schmale Regenbogen-Splitter an den Keilkanten, die beim Drehen aufblitzen
-		float sliver = smoothstep(0.09, 0.0, abs(fr - 0.5 - 0.12 * sin(id * 2.7)) * (0.4 + rr));
-		inside += spectral(id * 0.137 + rr * 0.6 + rot * 0.4 + TIME * 0.03) * sliver * pow(brill, 3.0) * 0.8 * Q * Q;
-
-		// --- Herzschlag: leises Leuchten aus der Mitte
-		float beat = 0.6 + 0.4 * sin(TIME * 1.15);
-		inside += hi * exp(-dot(q, q) * 2.6) * beat * (0.05 + 0.35 * Q * Q);
-
-		// --- Schimmer: ein irisierender Schleier zieht langsam durch den Stein
-		vec2 sd = vec2(cos(TIME * 0.19), sin(TIME * 0.19));
-		float band = dot(q + shift * 0.3, sd) - sin(TIME * 0.33) * 0.9;
-		float sh = exp(-band * band * 14.0);
-		vec3 sh_c = mix(hi, spectral(dot(q, vec2(0.7, 0.3)) * 0.8 + TIME * 0.04) * mix(vec3(1.0), hi, 0.4), 0.15 + 0.7 * hue_play * Q);
-		inside += sh_c * sh * (0.05 + 0.16 * Q);
-
-		// --- Facetten-Licht (Facetten bleiben deutlich lesbar), Dicke am Rand
-		float facet_l = table ? 1.04 : (0.58 + 0.62 * s_l);
-		inside *= facet_l;
-		if (!table) {
-			inside *= mix(1.0, 0.72, t * t);
-		}
-
-		// --- Trübung: ungenauer Schliff = milchig, perfekter Schliff = klar wie Eis
-		// Kontrast und Sättigung wachsen mit der Qualität (tiefe Töne dunkler, helle leuchtender)
-		inside = mix(inside, inside * inside * 1.75, 0.42 * Q);
-		float murk = pow(1.0 - Q, 1.4) * 0.5;
-		inside = mix(inside, saturate_c(inside, 0.45) * 0.8 + c * 0.18 + 0.07, murk);
-
 		// --- Spiegelung der Werkstatt (mit Farbsäumen = Dispersion)
-		vec3 R = reflect(vec3(0.0, 0.0, -1.0), N);
+		vec3 R = reflect(vec3(0.0, 0.0, -1.0), Nw);
 		float sharp = mix(0.22, 0.035, Q);
-		vec2 perp = vec2(-N.y, N.x) * (0.05 * Q + 0.01);
+		vec2 perp = vec2(-Nw.y, Nw.x) * (0.05 * Q + 0.01);
 		vec3 envc = vec3(env(vec3(R.xy + perp, R.z), sharp).r,
 				env(R, sharp).g,
 				env(vec3(R.xy - perp, R.z), sharp).b);
-		float fres = 1.0 - max(N.z, 0.0);
-		float refl_w = table ? mix(0.10, 0.22, Q) : mix(0.18, 0.5, Q) * (0.7 + fres);
-		vec3 polished = inside + envc * refl_w * mix(vec3(1.0), light_c, 0.45);
+		vec3 polished;
+
+		if (side) {
+			// --- Seitenkante: Blick schräg durch die Flanke, dunkler und satter, oben ein heller Rundist
+			vec2 n2l = rot2(n2, -rot);
+			vec3 inside = interior(q * 0.85 - n2l * 0.25, -n2l * (0.4 + 0.6 * t), Q, mid, deep, hi);
+			inside *= (0.4 + 0.55 * s_l) * mix(0.9, 0.45, t);
+			float murk = pow(1.0 - Q, 1.4) * 0.5;
+			inside = mix(inside, saturate_c(inside, 0.45) * 0.8 + c * 0.14 + 0.05, murk);
+			polished = inside + envc * mix(0.15, 0.4, Q) * mix(vec3(1.0), light_c, 0.45);
+			polished += hi * smoothstep(0.12, 0.0, t) * (0.25 + 0.35 * Q);           // Rundist
+			polished += hi * smoothstep(0.75, 1.0, t) * 0.12 * Q;                     // untere Kante
+		} else {
+			// --- Brechung: Blick in die Tiefe, jede Facette zeigt einen anderen Ausschnitt
+			vec3 T = refract(-Vl, Nl, 1.0 / 1.65);
+			vec2 shift = T.xy / max(0.2, -T.z);
+
+			vec3 inside = interior(q, shift, Q, mid, deep, hi);
+
+			// --- Licht von der Unterseite (Pavillon): Keile, die beim Drehen und Kippen aufleuchten
+			vec2 qb = q + shift * 0.22;
+			float ang = atan(qb.y, qb.x);
+			float rr = length(qb);
+			float n_w = max(facets, 5.0) * 2.0;
+			float seg = ang / TAU_ * n_w;
+			float id = floor(seg);
+			float fr = fract(seg);
+			float wa = (id + 0.5) / n_w * TAU_ + rot;              // Keilrichtung im Raum
+			vec2 lt = LIGHT2 - tilt * 1.6;                          // Kippen verschiebt, wo das Licht einfällt
+			float la = atan(lt.y, lt.x);
+			float face = pow(0.5 + 0.5 * cos((wa - la) * 2.0), 3.0);
+			float half_ = step(0.5, fract(fr + (rr - 0.5) * 0.35));
+			float arrow = mix(0.55, 1.0, half_) * face;
+			float scint = 0.6 + 0.4 * sin(TIME * (0.7 + hash1(id) * 1.3) + hash1(id + 3.1) * 6.0);
+			float brill = arrow * scint * smoothstep(0.04, 0.5, rr);
+			float lines = smoothstep(0.035, 0.0, abs(fr - 0.5) * rr) * 0.25 + smoothstep(0.03, 0.0, min(fr, 1.0 - fr) * rr) * 0.35;
+			inside *= mix(0.72, 0.42, Q) + mix(0.4, 1.35, Q) * brill;
+			inside += hi * lines * brill * (0.2 + 0.5 * Q);
+			// Feuer: schmale Regenbogen-Splitter an den Keilkanten, die beim Drehen aufblitzen
+			float sliver = smoothstep(0.09, 0.0, abs(fr - 0.5 - 0.12 * sin(id * 2.7)) * (0.4 + rr));
+			inside += spectral(id * 0.137 + rr * 0.6 + rot * 0.4 + dot(tilt, vec2(2.0, 1.3)) + TIME * 0.03) * sliver * pow(brill, 3.0) * 0.8 * Q * Q;
+
+			// --- Herzschlag: leises Leuchten aus der Mitte
+			float beat = 0.6 + 0.4 * sin(TIME * 1.15);
+			inside += hi * exp(-dot(q, q) * 2.6) * beat * (0.05 + 0.35 * Q * Q);
+
+			// --- Schimmer: ein irisierender Schleier zieht langsam durch den Stein
+			vec2 sd = vec2(cos(TIME * 0.19), sin(TIME * 0.19));
+			float band = dot(q + shift * 0.3, sd) - sin(TIME * 0.33) * 0.9;
+			float sh = exp(-band * band * 14.0);
+			vec3 sh_c = mix(hi, spectral(dot(q, vec2(0.7, 0.3)) * 0.8 + TIME * 0.04) * mix(vec3(1.0), hi, 0.4), 0.15 + 0.7 * hue_play * Q);
+			inside += sh_c * sh * (0.05 + 0.16 * Q);
+
+			// --- Facetten-Licht (Facetten bleiben deutlich lesbar), Dicke am Rand
+			float facet_l = table ? (0.9 + 0.28 * s_l) : (0.58 + 0.62 * s_l);
+			inside *= facet_l;
+			if (!table) {
+				inside *= mix(1.0, 0.72, t * t);
+			}
+
+			// --- Trübung: ungenauer Schliff = milchig, perfekter Schliff = klar wie Eis
+			// Kontrast und Sättigung wachsen mit der Qualität (tiefe Töne dunkler, helle leuchtender)
+			inside = mix(inside, inside * inside * 1.75, 0.42 * Q);
+			float murk = pow(1.0 - Q, 1.4) * 0.5;
+			inside = mix(inside, saturate_c(inside, 0.45) * 0.8 + c * 0.18 + 0.07, murk);
+
+			float fres = 1.0 - max(Nw.z, 0.0);
+			float refl_w = table ? mix(0.10, 0.22, Q) : mix(0.18, 0.5, Q) * (0.7 + fres);
+			polished = inside + envc * refl_w * mix(vec3(1.0), light_c, 0.45);
+
+			// innere Totalreflexion: heller Saum am Außenrand
+			if (!table) {
+				polished += hi * smoothstep(0.82, 1.0, t) * (0.08 + 0.3 * Q);
+			} else {
+				polished += hi * smoothstep(0.85, 1.0, t) * 0.08 * Q;
+			}
+		}
 
 		// Glanzlicht
 		vec3 L = normalize(vec3(LIGHT2, 1.0));
 		vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
-		polished += vec3(1.0, 0.97, 0.9) * pow(max(dot(N, H), 0.0), mix(18.0, 60.0, Q)) * mix(0.15, 0.45, Q);
-
-		// innere Totalreflexion: heller Saum am Außenrand
-		if (!table) {
-			polished += hi * smoothstep(0.82, 1.0, t) * (0.08 + 0.3 * Q);
-		} else {
-			polished += hi * smoothstep(0.85, 1.0, t) * 0.08 * Q;
-		}
+		polished += vec3(1.0, 0.97, 0.9) * pow(max(dot(Nw, H), 0.0), mix(18.0, 60.0, Q)) * mix(0.15, 0.45, Q);
 
 		// Funkeln
 		float dens = mix(0.08, 0.8, Q) * clamp(sparkle * 1.2, 0.0, 1.0);
@@ -374,6 +428,10 @@ void fragment() {
 	// Lichtstreifen fährt einmal über den Stein (Bildschirmraum)
 	float dsw = (sp.x + sp.y) * 0.7071 - sweep;
 	col += vec3(1.0, 0.97, 0.88) * exp(-dsw * dsw / (sweep_width * sweep_width)) * 0.85 * cut;
+
+	// Überstrahlte Stellen brennen zu Weiß aus statt zu kippen (z. B. Gelb auf Grün)
+	float peak = max(col.r, max(col.g, col.b));
+	col = mix(col, vec3(peak), clamp((peak - 0.95) * 0.9, 0.0, 0.85));
 
 	COLOR = vec4(col * COLOR.rgb, COLOR.a);
 }

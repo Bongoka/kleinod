@@ -97,6 +97,7 @@ func _unpack() -> void:
 		mean /= float(g.R.size())
 		node.unit_scale = SIZE_PX[size] / mean
 		node.rot_deg = _rng.randf() * 360.0
+		node.tilt = Vector2(_rng.randf_range(-0.08, 0.08), -0.2)   # Fake-3D: Brocken mit sichtbarer Flanke
 		var st := {"type": "", "size": size, "sparkle": _rng.randf() < 0.09, "home": pos, "node": node}
 		st.type = TYPES[_rng.randi() % TYPES.size()]
 		node.configure({"type": st.type})

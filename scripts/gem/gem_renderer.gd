@@ -9,6 +9,10 @@ extends Node2D
 const STEP := 3
 const LIGHT := Vector2(-0.55, -0.83)
 const SHADER := preload("res://shaders/gem.gdshader")
+## Fake-3D: Höhe der Tafel über dem Rundist und Tiefe der Flanke (relativ zum mittleren Radius).
+const TABLE_H := 0.2
+const SIDE_D := 0.3
+const SIDE_IN := 0.97
 
 var r: Array = []
 var mask: Array = []
@@ -20,6 +24,9 @@ var edge_glow := 1.0
 var quality := 0.0             ## 0..1: Nähe zur Zielform (Glanz, Tiefe, Feuer)
 var facet_n := 8               ## Facettenzahl der Zielform (Muster im Inneren)
 var hue_play := 0.08           ## Farbspiel im Inneren (Opal hoch)
+## Fake-3D: wohin die Oberseite kippt (Bogenmaß, etwa bis 0,3). Kippt Umriss, Licht und Blick ins Innere.
+## Nur für fertige Steine – beim Schleifen bleibt der Stein flach, damit Winkel lesbar bleiben.
+var tilt := Vector2.ZERO
 
 var _mat: ShaderMaterial
 var _lines: Node2D
@@ -105,6 +112,15 @@ func _outer() -> PackedVector2Array:
 		pts.append(Vector2(cos(a), sin(a)) * float(r[i]) * unit_scale)
 	return pts
 
+## Punkt in Höhe z (Pixel, + zum Betrachter) so zeichnen, wie er beim gekippten Stein erscheint.
+func _proj(p: Vector2, z: float) -> Vector2:
+	var th := tilt.length()
+	if th < 0.0001:
+		return p
+	var d := tilt / th
+	var along := p.dot(d)
+	return p - d * along * (1.0 - cos(th)) + d * z * sin(th)
+
 func _draw() -> void:
 	if r.is_empty():
 		return
@@ -114,6 +130,11 @@ func _draw() -> void:
 	for v in r:
 		mean += float(v)
 	_mean_r = maxf(1.0, mean / r.size())
+	var zt := TABLE_H * _mean_r * unit_scale
+	var zs := -SIDE_D * _mean_r * unit_scale
+	var th := tilt.length()
+	var tdir := tilt / th if th > 0.0001 else Vector2.ZERO
+	_mat.set_shader_parameter("tilt", tilt)
 	_mat.set_shader_parameter("px_scale", unit_scale)
 	_mat.set_shader_parameter("polish_all", polish_all)
 	_mat.set_shader_parameter("rot", deg_to_rad(rot_deg))
@@ -133,31 +154,46 @@ func _draw() -> void:
 		cut_sum += _cut(i * STEP)
 	var table_cut := cut_sum / n
 	_cut_frac = table_cut
+	# Flanke: nur beim Kippen sichtbar (die Seiten, die vom Kipp-Ziel weg zeigen). Zuerst zeichnen,
+	# Krone und Tafel liegen darüber.
+	if th > 0.005:
+		for i in n:
+			var p0 := outer[i]
+			var p1 := outer[(i + 1) % n]
+			var nrm := _seg_normal(p0, p1)
+			if nrm.dot(tdir) > -0.02:
+				continue
+			var qa := posmod(roundi(fposmod(nrm.angle(), TAU) / TAU * 256.0), 256)
+			var cut := _cut(i * STEP)
+			var base := pts.size()
+			pts.append_array(PackedVector2Array([_proj(p0, 0.0), _proj(p1, 0.0), _proj(p1 * SIDE_IN, zs), _proj(p0 * SIDE_IN, zs)]))
+			cols.append_array(PackedColorArray([white, white, white, white]))
+			var v_top := 1000.0 + 2.0 * qa + 0.001
+			var v_bot := v_top + 0.997
+			uvs.append_array(PackedVector2Array([Vector2(cut, v_top), Vector2(cut, v_top), Vector2(cut, v_bot), Vector2(cut, v_bot)]))
+			idx.append_array(PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3]))
 	# Tafel (innere Fläche): Fächer um eine leicht versetzte Mitte, t = 0 Mitte .. 1 Rand
-	var center_i := 0
-	pts.append(Vector2(-0.048, -0.06) * _mean_r * unit_scale)
+	var center_i := pts.size()
+	pts.append(_proj(Vector2(-0.048, -0.06) * _mean_r * unit_scale, zt))
 	cols.append(white)
 	uvs.append(Vector2(table_cut, -1.0))
 	for i in n:
-		pts.append(outer[i] * 0.55)
+		pts.append(_proj(outer[i] * 0.55, zt))
 		cols.append(white)
 		uvs.append(Vector2(table_cut, -1.998))
 	for i in n:
-		idx.append_array(PackedInt32Array([center_i, 1 + i, 1 + (i + 1) % n]))
+		idx.append_array(PackedInt32Array([center_i, center_i + 1 + i, center_i + 1 + (i + 1) % n]))
 	# Krone: pro Segment zwei Dreiecke. Die Richtung der Kanten-Normale geht als Zahl an den Shader
 	# (flache Schliffkanten -> gleiche Richtung -> gleiche Spiegelung -> sichtbare Facetten).
 	for i in n:
 		var j := (i + 1) % n
 		var p0 := outer[i]
 		var p1 := outer[j]
-		var e := p1 - p0
-		var nrm := Vector2(e.y, -e.x).normalized()
-		if nrm.dot((p0 + p1) * 0.5) < 0:
-			nrm = -nrm
+		var nrm := _seg_normal(p0, p1)
 		var qa := posmod(roundi(fposmod(nrm.angle(), TAU) / TAU * 256.0), 256)
 		var cut := _cut(i * STEP)
 		var base := pts.size()
-		pts.append_array(PackedVector2Array([p0 * 0.55, p0, p1, p1 * 0.55]))
+		pts.append_array(PackedVector2Array([_proj(p0 * 0.55, zt), _proj(p0, 0.0), _proj(p1, 0.0), _proj(p1 * 0.55, zt)]))
 		cols.append_array(PackedColorArray([white, white, white, white]))
 		var v_in := 2.0 * qa + 0.001
 		var v_out := v_in + 0.997
@@ -166,6 +202,13 @@ func _draw() -> void:
 	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, pts, cols, uvs)
 	_lines.queue_redraw()
 	_halo.queue_redraw()
+
+func _seg_normal(p0: Vector2, p1: Vector2) -> Vector2:
+	var e := p1 - p0
+	var nrm := Vector2(e.y, -e.x).normalized()
+	if nrm.dot((p0 + p1) * 0.5) < 0:
+		nrm = -nrm
+	return nrm
 
 ## Weicher Schein hinter guten Steinen (additiv), wächst mit der Qualität.
 func _draw_halo() -> void:
@@ -189,8 +232,24 @@ func _draw_lines() -> void:
 	if r.is_empty():
 		return
 	var eg := edge_glow * (0.7 + 0.6 * quality)
-	var outer := _outer()
-	var n := outer.size()
+	var flat := _outer()
+	var n := flat.size()
+	var zt := TABLE_H * _mean_r * unit_scale
+	var zs := -SIDE_D * _mean_r * unit_scale
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	for p in flat:
+		outer.append(_proj(p, 0.0))
+		inner.append(_proj(p * 0.55, zt))
+	# Unterkante der sichtbaren Flanke (dunkel) und der Rundist darüber (hell)
+	var th := tilt.length()
+	if th > 0.005:
+		var tdir := tilt / th
+		for i in n:
+			var p0 := flat[i]
+			var p1 := flat[(i + 1) % n]
+			if _seg_normal(p0, p1).dot(tdir) <= -0.02:
+				_lines.draw_line(_proj(p0 * SIDE_IN, zs), _proj(p1 * SIDE_IN, zs), Color(0.06, 0.05, 0.1, 0.6), 1.6, true)
 	var prev_n := Vector2.ZERO
 	for i in n + 1:
 		var a := outer[i % n]
@@ -198,11 +257,8 @@ func _draw_lines() -> void:
 		var e := b - a
 		var nrm := Vector2(e.y, -e.x).normalized()
 		if i > 0 and nrm.dot(prev_n) < 0.985 and (_cut(i * STEP) > 0 or polish_all > 0):
-			_lines.draw_line(a, a * 0.55, Color(1, 1, 1, 0.22 * eg), 1.2, true)
+			_lines.draw_line(a, inner[i % n], Color(1, 1, 1, 0.22 * eg), 1.2, true)
 		prev_n = nrm
-	var inner := PackedVector2Array()
-	for p in outer:
-		inner.append(p * 0.55)
 	inner.append(inner[0])
 	_lines.draw_polyline(inner, Color(1, 1, 1, 0.18 * eg), 1.2, true)
 	# Polierte Außenkante: zusammenhängende Stücke als eine Linie (sonst wirkt sie gestrichelt)
