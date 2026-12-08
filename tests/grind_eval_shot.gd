@@ -40,6 +40,7 @@ func _ready() -> void:
 			await get_tree().create_timer(0.6).timeout
 			_shot("0_a_lifted")
 		var shape: Dictionary = bench.shape
+		print("RAW rms=", GemEval.shape_fit(bench.r, shape).rms, " quality=", bench._gem.quality)
 		var mx := GemEval.max_fit(bench.rough, shape)
 		var k := 0.93 - idx * 0.04
 		# Facetten direkt schneiden (simuliert eine ruhige Hand mit kleinen Fehlern)
@@ -54,8 +55,10 @@ func _ready() -> void:
 			Data.apply_cut(bench.r, bench.mask, fposmod(phi, 360.0), h)
 			bench._cut_any = true
 		bench.alpha = 37.0
-		await get_tree().create_timer(0.3).timeout
+		bench._q_dirty = true
+		await get_tree().create_timer(1.2).timeout
 		_shot("%d_b_ground" % idx)
+		print("LIVE quality=", bench._gem.quality, " rms=", GemEval.shape_fit(bench.r, shape).rms)
 		bench._finish_pressed()
 		bench._finish_pressed()
 		await get_tree().create_timer(5.5).timeout

@@ -99,6 +99,7 @@ func _unpack() -> void:
 		node.rot_deg = _rng.randf() * 360.0
 		var st := {"type": "", "size": size, "sparkle": _rng.randf() < 0.09, "home": pos, "node": node}
 		st.type = TYPES[_rng.randi() % TYPES.size()]
+		node.configure({"type": st.type})
 		node.set_stone(g.R, Data.GEM_TYPES[st.type].color)
 		node.modulate = Color(1.3, 1.3, 1.3)
 		if st.sparkle:

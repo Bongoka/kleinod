@@ -2,7 +2,9 @@ class_name GemRenderer
 extends Node2D
 ## Zeichnet einen Edelstein aus 360 Radien mit Facetten-Licht.
 ## Flache Schliffkanten haben dieselbe Ausrichtung -> gleiche Helligkeit -> sichtbare Facetten.
-## Ungeschliffene Bereiche wirken als raue Kruste (Shader), geschliffene als poliertes Glas.
+## Ungeschliffene Bereiche wirken als raue Kruste (Shader), geschliffene als Kristall mit Tiefe.
+## quality (0..1) sagt, wie nah der Stein an der Zielform ist: je näher, desto klarer, tiefer und
+## funkelnder wird er (Shader und Schein hinter dem Stein).
 
 const STEP := 3
 const LIGHT := Vector2(-0.55, -0.83)
@@ -15,17 +17,62 @@ var rot_deg := 0.0
 var unit_scale := 1.0          ## Pixel pro Stein-Einheit
 var polish_all := 0.0          ## 1 = alles poliert darstellen (fertige Steine)
 var edge_glow := 1.0
+var quality := 0.0             ## 0..1: Nähe zur Zielform (Glanz, Tiefe, Feuer)
+var facet_n := 8               ## Facettenzahl der Zielform (Muster im Inneren)
+var hue_play := 0.08           ## Farbspiel im Inneren (Opal hoch)
 
 var _mat: ShaderMaterial
 var _lines: Node2D
+var _halo: Node2D
+var _mean_r := 100.0
+var _cut_frac := 0.0
 
 func _init() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
 	material = _mat
+	_halo = Node2D.new()
+	_halo.show_behind_parent = true
+	var hm := CanvasItemMaterial.new()
+	hm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_halo.material = hm
+	_halo.draw.connect(_draw_halo)
+	add_child(_halo)
 	_lines = Node2D.new()
 	_lines.draw.connect(_draw_lines)
 	add_child(_lines)
+
+## Steinart und Zielform übernehmen; fertige Steine bekommen ihre Qualität aus der Bewertung.
+func configure(st: Dictionary) -> void:
+	hue_play = 1.0 if st.get("type", "") == "opal" else 0.08
+	var sh: Dictionary = Data.shape_of(st) if st.has("grade") else {}
+	if sh.has("facets"):
+		facet_n = sh.facets.size()
+	if st.has("q"):
+		quality = quality_of(st)
+
+## Sichtbare Qualität aus der Formabweichung (rms relativ zum Innenradius) und dem Anteil roher Stellen.
+## Wächst sanft: grob geschliffen ~0.3, ordentlich ~0.6, nahezu perfekt ~1.
+static func quality_from(rms: float, crust: float) -> float:
+	var q := pow(clampf(1.0 - rms / 0.2, 0.0, 1.0), 1.5)
+	return q * pow(clampf(1.0 - crust, 0.0, 1.0), 0.7)
+
+## Qualität eines fertigen Steins (gespeichert als "vq"; ältere Spielstände: aus der Formwertung).
+static func quality_of(gem: Dictionary) -> float:
+	var q: float
+	if gem.has("vq"):
+		q = float(gem.vq)
+	else:
+		q = quality_from((1.0 - float(gem.get("s", 0.0))) * GemEval.SHAPE_TOL, 0.0)
+		q = minf(1.0, q + 0.05 * int(gem.get("rarity", 0)))
+	if gem.get("glanz", false):
+		q = minf(1.0, q + 0.08)
+	return q
+
+func set_quality(v: float) -> void:
+	quality = v
+	_mat.set_shader_parameter("quality", v)
+	_halo.queue_redraw()
 
 func set_stone(radii: Array, col: Color, cut_mask: Array = []) -> void:
 	r = radii
@@ -61,14 +108,22 @@ func _outer() -> PackedVector2Array:
 func _draw() -> void:
 	if r.is_empty():
 		return
+	var outer := _outer()
+	var n := outer.size()
+	var mean := 0.0
+	for v in r:
+		mean += float(v)
+	_mean_r = maxf(1.0, mean / r.size())
 	_mat.set_shader_parameter("px_scale", unit_scale)
 	_mat.set_shader_parameter("polish_all", polish_all)
 	_mat.set_shader_parameter("rot", deg_to_rad(rot_deg))
-	var outer := _outer()
-	var n := outer.size()
-	var dark := color.darkened(0.6)
-	var mid := color
-	var light := color.lightened(0.55)
+	_mat.set_shader_parameter("base_col", color)
+	_mat.set_shader_parameter("radius", _mean_r)
+	_mat.set_shader_parameter("quality", quality)
+	_mat.set_shader_parameter("facets", float(facet_n))
+	_mat.set_shader_parameter("hue_play", hue_play)
+	# Farbe kommt aus dem Shader; die Ecken tragen nur Lage-Daten (UV, siehe gem.gdshader).
+	var white := Color.WHITE
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
 	var uvs := PackedVector2Array()
@@ -77,18 +132,20 @@ func _draw() -> void:
 	for i in n:
 		cut_sum += _cut(i * STEP)
 	var table_cut := cut_sum / n
-	# Tisch (innere Fläche): leicht heller zur Mitte
+	_cut_frac = table_cut
+	# Tafel (innere Fläche): Fächer um eine leicht versetzte Mitte, t = 0 Mitte .. 1 Rand
 	var center_i := 0
-	pts.append(Vector2(-0.08, -0.1) * 60.0 * unit_scale)
-	cols.append(mid.lerp(light, 0.55))
-	uvs.append(Vector2(table_cut, 0))
+	pts.append(Vector2(-0.048, -0.06) * _mean_r * unit_scale)
+	cols.append(white)
+	uvs.append(Vector2(table_cut, -1.0))
 	for i in n:
 		pts.append(outer[i] * 0.55)
-		cols.append(mid.lerp(light, 0.18))
-		uvs.append(Vector2(table_cut, 0))
+		cols.append(white)
+		uvs.append(Vector2(table_cut, -1.998))
 	for i in n:
 		idx.append_array(PackedInt32Array([center_i, 1 + i, 1 + (i + 1) % n]))
-	# Krone: pro Segment zwei Dreiecke, Helligkeit aus Kanten-Normale
+	# Krone: pro Segment zwei Dreiecke. Die Richtung der Kanten-Normale geht als Zahl an den Shader
+	# (flache Schliffkanten -> gleiche Richtung -> gleiche Spiegelung -> sichtbare Facetten).
 	for i in n:
 		var j := (i + 1) % n
 		var p0 := outer[i]
@@ -97,24 +154,41 @@ func _draw() -> void:
 		var nrm := Vector2(e.y, -e.x).normalized()
 		if nrm.dot((p0 + p1) * 0.5) < 0:
 			nrm = -nrm
-		var lam := nrm.dot(LIGHT)
-		var s := 0.5 + 0.5 * lam
+		var qa := posmod(roundi(fposmod(nrm.angle(), TAU) / TAU * 256.0), 256)
 		var cut := _cut(i * STEP)
-		var c_a := dark.lerp(light, clampf(s, 0, 1))
-		var c_b := dark.lerp(light, clampf(s * 0.65 + 0.12, 0, 1))
 		var base := pts.size()
 		pts.append_array(PackedVector2Array([p0 * 0.55, p0, p1, p1 * 0.55]))
-		cols.append_array(PackedColorArray([c_b, c_a, c_a, c_b]))
-		var uv := Vector2(cut, 0)
-		uvs.append_array(PackedVector2Array([uv, uv, uv, uv]))
+		cols.append_array(PackedColorArray([white, white, white, white]))
+		var v_in := 2.0 * qa + 0.001
+		var v_out := v_in + 0.997
+		uvs.append_array(PackedVector2Array([Vector2(cut, v_in), Vector2(cut, v_out), Vector2(cut, v_out), Vector2(cut, v_in)]))
 		idx.append_array(PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3]))
 	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, pts, cols, uvs)
 	_lines.queue_redraw()
+	_halo.queue_redraw()
+
+## Weicher Schein hinter guten Steinen (additiv), wächst mit der Qualität.
+func _draw_halo() -> void:
+	if r.is_empty():
+		return
+	var cut := maxf(_cut_frac, polish_all)
+	var a := quality * quality * cut * 0.42
+	if a < 0.01:
+		return
+	var rad := UI.radial_tex()
+	var rr := _mean_r * unit_scale
+	var glow := color.lerp(Color.WHITE, 0.25)
+	_halo.draw_texture_rect(rad, Rect2(Vector2(-rr, -rr) * 1.75, Vector2(rr, rr) * 3.5), false, Color(glow, a * 0.55))
+	_halo.draw_texture_rect(rad, Rect2(Vector2(-rr, -rr) * 1.2, Vector2(rr, rr) * 2.4), false, Color(glow, a * 0.5))
+
+func _edge_cut(i: int, n: int) -> bool:
+	return _cut(i * STEP) > 0 and _cut(((i + 1) % n) * STEP) > 0
 
 ## Kanten: Facettengrenzen, polierte Kanten hell, Umriss dunkel (ohne Shader).
 func _draw_lines() -> void:
 	if r.is_empty():
 		return
+	var eg := edge_glow * (0.7 + 0.6 * quality)
 	var outer := _outer()
 	var n := outer.size()
 	var prev_n := Vector2.ZERO
@@ -124,17 +198,37 @@ func _draw_lines() -> void:
 		var e := b - a
 		var nrm := Vector2(e.y, -e.x).normalized()
 		if i > 0 and nrm.dot(prev_n) < 0.985 and (_cut(i * STEP) > 0 or polish_all > 0):
-			_lines.draw_line(a, a * 0.55, Color(1, 1, 1, 0.22 * edge_glow), 1.2, true)
+			_lines.draw_line(a, a * 0.55, Color(1, 1, 1, 0.22 * eg), 1.2, true)
 		prev_n = nrm
 	var inner := PackedVector2Array()
 	for p in outer:
 		inner.append(p * 0.55)
 	inner.append(inner[0])
-	_lines.draw_polyline(inner, Color(1, 1, 1, 0.18 * edge_glow), 1.2, true)
+	_lines.draw_polyline(inner, Color(1, 1, 1, 0.18 * eg), 1.2, true)
+	# Polierte Außenkante: zusammenhängende Stücke als eine Linie (sonst wirkt sie gestrichelt)
+	var edge_col := Color(1, 1, 1, 0.6 * eg)
+	var start := -1
 	for i in n:
-		var j := (i + 1) % n
-		if _cut(i * STEP) > 0 and _cut(j * STEP) > 0:
-			_lines.draw_line(outer[i], outer[j], Color(1, 1, 1, 0.75 * edge_glow), 2.5, true)
+		if not _edge_cut(i, n):
+			start = i
+			break
+	if start == -1:
+		var loop := outer.duplicate()
+		loop.append(outer[0])
+		_lines.draw_polyline(loop, edge_col, 2.2, true)
+	else:
+		var run := PackedVector2Array()
+		for k in range(1, n + 1):
+			var i := (start + k) % n
+			if _edge_cut(i, n):
+				if run.is_empty():
+					run.append(outer[i])
+				run.append(outer[(i + 1) % n])
+			elif run.size() > 1:
+				_lines.draw_polyline(run, edge_col, 2.2, true)
+				run = PackedVector2Array()
+		if run.size() > 1:
+			_lines.draw_polyline(run, edge_col, 2.2, true)
 	var closed := outer.duplicate()
 	closed.append(outer[0])
 	_lines.draw_polyline(closed, Color(0.06, 0.05, 0.1, 0.55), 1.6, true)

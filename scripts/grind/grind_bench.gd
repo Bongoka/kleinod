@@ -55,6 +55,15 @@ var _confirm_t := 0.0
 var _spd := 1.0         # Tempo der Auswertung (Klick = schneller)
 var _unlocked := 0      # mit diesem Stein neu freigeschaltete Schwierigkeit (0 = keine)
 
+# Schönheit live: Wie nah ist der Stein an der Zielform? Wird im Hintergrund gerechnet,
+# damit das Schleifen nicht ruckelt. Der Stein wird umso klarer und funkelnder, je näher er kommt.
+var _q_task := -1
+var _q_result := 0.0
+var _q_target := 0.0
+var _q_dirty := true
+var _q_cool := 0.0
+var _q_shown := 0.0
+
 var _rig: Node2D
 var _back: Node2D
 var _wheel: Node2D
@@ -238,6 +247,7 @@ func _ready() -> void:
 	_rig.add_child(_back)
 	_gem = GemRenderer.new()
 	_gem.unit_scale = us
+	_gem.configure(stone)
 	_gem.set_stone(r, Data.GEM_TYPES[stone.type].color, mask)
 	_rig.add_child(_gem)
 	_front = Node2D.new()
@@ -440,6 +450,7 @@ func _process(dt: float) -> void:
 		_rig.position = _rig_pos()
 	_stage.position = _shake.update(dt)
 	wheel_a += dt * wheel_spin
+	_update_quality(dt)
 	_gem.rot_deg = alpha
 	_gem.refresh()
 	_back.queue_redraw()
@@ -501,6 +512,7 @@ func _play_step(dt: float) -> void:
 			_stroke_cut = true
 			_cut_any = true
 			Data.apply_cut(r, mask, phi, hh)
+			_q_dirty = true
 		wheel_h = hh
 		wheel_spin = lerpf(wheel_spin, 14.0, dt * 3.0)
 		_sparks.emitting = _stroke_cut
@@ -521,6 +533,31 @@ func _play_step(dt: float) -> void:
 		Sfx.stop_loop("grind_loop")
 		Sfx.loop("wheel_hum", -14.0, 0.8)
 	_tension = lerpf(_tension, pressure if _stroke_cut else 0.0, 1.0 - exp(-dt * 4.0))
+
+## Holt fertige Messungen ab, startet neue (höchstens alle 0,25 s) und lässt den Glanz weich nachziehen.
+func _update_quality(dt: float) -> void:
+	if _q_task != -1 and WorkerThreadPool.is_task_completed(_q_task):
+		WorkerThreadPool.wait_for_task_completion(_q_task)
+		_q_task = -1
+		_q_target = _q_result
+	_q_cool -= dt
+	if state == "play" and _q_dirty and _q_task == -1 and _q_cool <= 0.0:
+		_q_dirty = false
+		_q_cool = 0.25
+		_q_task = WorkerThreadPool.add_task(_measure_quality.bind(r.duplicate(), mask.duplicate(), shape))
+	if state == "play":
+		var k := 1.0 - exp(-dt * (2.5 if _q_target > _q_shown else 5.0))
+		_q_shown = lerpf(_q_shown, _q_target, k)
+		_gem.set_quality(_q_shown)
+
+## Läuft im Hintergrund (nur Rechnen, keine Szene anfassen).
+func _measure_quality(rr: Array, mm: Array, sh: Dictionary) -> void:
+	var fit := GemEval.shape_fit(rr, sh)
+	var crust := 0.0
+	for v in mm:
+		if int(v) == 0:
+			crust += 1.0
+	_q_result = GemRenderer.quality_from(float(fit.rms), crust / maxf(1.0, mm.size()))
 
 func _start_grind() -> void:
 	grinding = true
@@ -676,6 +713,9 @@ func _stop_sounds() -> void:
 	Sfx.stop_loop("wheel_hum")
 
 func _exit_tree() -> void:
+	if _q_task != -1:
+		WorkerThreadPool.wait_for_task_completion(_q_task)
+		_q_task = -1
 	_stop_sounds()
 
 ## Erster Klick fragt nach, zweiter Klick bewertet. Danach gibt es kein Zurück.
@@ -703,7 +743,8 @@ func _finish() -> void:
 	ev = GemEval.evaluate(r, rough, mask, shape)
 	var gem := {"id": stone.id, "type": stone.type, "grade": stone.grade, "shape": stone.get("shape", ""),
 		"R": r.duplicate(), "q": ev.total, "s": ev.shape, "z": ev.size, "rarity": ev.rarity,
-		"ct": snappedf(ev.ct, 0.01), "name": ""}
+		"ct": snappedf(ev.ct, 0.01), "name": "",
+		"vq": snappedf(minf(1.0, GemRenderer.quality_from(float(ev.fit.rms), 0.0) + 0.05 * int(ev.rarity)), 0.001)}
 	# Sofort speichern: wer jetzt abbricht, bekommt trotzdem genau diesen Stein.
 	var stones: Array = Game.s.stones
 	for i in range(stones.size() - 1, -1, -1):
@@ -908,6 +949,7 @@ func _stamp_rarity(gem: Dictionary) -> void:
 	create_tween().tween_property(self, "_ov_a", 0.0, 0.4)
 	_gem.polish_all = 1.0
 	_gem.set_sparkle(0.3 + rr * 0.15)
+	create_tween().tween_method(_gem.set_quality, _gem.quality, float(gem.vq), 0.9).set_trans(Tween.TRANS_SINE)
 	create_tween().tween_method(_gem.set_sweep, -160.0, 160.0, 0.8).set_trans(Tween.TRANS_SINE)
 	Sfx.play("reveal", 1.0, -2.0, 0.0)
 	# Siegel aufs Gutachten

@@ -20,6 +20,7 @@ func _ready() -> void:
 	_gem = GemRenderer.new()
 	var finished := stone.has("q")
 	_gem.polish_all = 1.0 if finished else 0.0
+	_gem.configure(stone)
 	_gem.set_stone(stone.R, Data.GEM_TYPES[stone.type].color)
 	var sp := 0.6 if finished else 0.0
 	if stone.get("glanz", false):
